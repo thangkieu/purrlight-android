@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Purrlight</string>
+    <string name="widget_wide_label">Purrlight highlight</string>
+    <string name="widget_wide_description">The next highlight to read and rate.</string>
+    <string name="widget_small_label">Purrlight today</string>
+    <string name="widget_small_description">How many highlights are left today.</string>
+</resources>
