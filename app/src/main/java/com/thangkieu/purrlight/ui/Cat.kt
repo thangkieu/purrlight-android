@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.thangkieu.purrlight.R
@@ -66,10 +68,9 @@ fun Cat(width: Dp, mood: Mood, modifier: Modifier = Modifier, book: Boolean = tr
         f
     } else 0f
     Image(
-        painter = painterResource(catImage(mood)),
+        painter = BitmapPainter(ImageBitmap.imageResource(catImage(mood)), filterQuality = FilterQuality.High),
         contentDescription = null,
         contentScale = ContentScale.FillWidth,
-        filterQuality = FilterQuality.High,
         modifier = modifier
             .width(width)
             .graphicsLayer {
