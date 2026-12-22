@@ -1,6 +1,16 @@
 package com.thangkieu.purrlight.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,18 +81,39 @@ fun PurrlightRoot(vm: MainViewModel) {
                 }
             },
         ) { pad ->
-            Box(Modifier.fillMaxSize().padding(pad)) {
-                if (first && top !is Screen.Backup && top !is Screen.Add) {
-                    ImportScreen(vm, first = true)
-                } else when (top) {
-                    Screen.Review -> ReviewScreen(vm)
-                    Screen.Library -> LibraryScreen(vm)
-                    Screen.Settings -> SettingsScreen(vm)
-                    is Screen.Book -> BookScreen(vm, top.id)
-                    is Screen.Edit -> EditScreen(vm, top.id)
-                    is Screen.Add -> AddScreen(vm, top)
-                    Screen.Backup -> BackupScreen(vm)
-                    Screen.Import -> ImportScreen(vm, first = false)
+            val still = motionOff()
+            // Screens slide in when you go deeper, slide back when you go back, and fade between tabs.
+            AnimatedContent(
+                targetState = top to vm.stack.size,
+                contentKey = { it.first },
+                transitionSpec = {
+                    val from = initialState.second
+                    val to = targetState.second
+                    when {
+                        still -> EnterTransition.None togetherWith ExitTransition.None
+                        to > from -> (slideInHorizontally(tween(300, easing = RiseEase)) { it / 4 } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(300, easing = RiseEase)) { -it / 10 } + fadeOut(tween(180)))
+                        to < from -> (slideInHorizontally(tween(300, easing = RiseEase)) { -it / 10 } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(300, easing = RiseEase)) { it / 4 } + fadeOut(tween(180)))
+                        else -> (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = .985f)) togetherWith fadeOut(tween(150))
+                    }
+                },
+                modifier = Modifier.fillMaxSize().padding(pad),
+                label = "screen",
+            ) { (screen, _) ->
+                Box(Modifier.fillMaxSize().background(p.bg)) {
+                    if (first && screen !is Screen.Backup && screen !is Screen.Add) {
+                        ImportScreen(vm, first = true)
+                    } else when (screen) {
+                        Screen.Review -> ReviewScreen(vm)
+                        Screen.Library -> LibraryScreen(vm)
+                        Screen.Settings -> SettingsScreen(vm)
+                        is Screen.Book -> BookScreen(vm, screen.id)
+                        is Screen.Edit -> EditScreen(vm, screen.id)
+                        is Screen.Add -> AddScreen(vm, screen)
+                        Screen.Backup -> BackupScreen(vm)
+                        Screen.Import -> ImportScreen(vm, first = false)
+                    }
                 }
             }
         }

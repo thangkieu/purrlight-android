@@ -5,6 +5,9 @@ package com.thangkieu.purrlight.ui
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,8 +106,9 @@ fun EditBar(title: String, onCancel: () -> Unit, onSave: () -> Unit, saveEnabled
 fun Card(modifier: Modifier = Modifier, radius: Int = 20, padding: PaddingValues = PaddingValues(0.dp), onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(radius.dp)
-    val m = modifier.fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.line, shape)
-        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+    val src = remember { MutableInteractionSource() }
+    val m = modifier.then(if (onClick != null) Modifier.pressBounce(src, .98f) else Modifier).fillMaxWidth().clip(shape).background(p.card).border(1.dp, p.line, shape)
+        .then(if (onClick != null) Modifier.clickable(interactionSource = src, indication = LocalIndication.current, role = Role.Button, onClick = onClick) else Modifier)
         .padding(padding)
     Column(m, content = content)
 }
@@ -152,7 +156,7 @@ fun Chevron() = Icon(painterResource(R.drawable.ic_chev), contentDescription = n
 fun PSwitch(on: Boolean) {
     val p = LocalPalette.current
     val track by animateColorAsState(if (on) p.accent else p.line2, label = "track")
-    val x by animateDpAsState(if (on) 20.dp else 0.dp, label = "thumb")
+    val x by animateDpAsState(if (on) 20.dp else 0.dp, if (motionOff()) androidx.compose.animation.core.snap() else spring(dampingRatio = .55f, stiffness = 600f), label = "thumb")
     Box(Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(14.dp)).background(track).padding(3.dp)) {
         Box(Modifier.offset(x = x).size(22.dp).clip(CircleShape).background(Color.White))
     }
@@ -169,8 +173,9 @@ enum class BtnStyle { FILLED, ALT, PLAIN, DANGER, DANGER_ALT }
 @Composable
 fun Btn(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, style: BtnStyle = BtnStyle.FILLED, enabled: Boolean = true,
-    shape: RoundedCornerShape = RoundedCornerShape(14.dp), fontSize: Int = 15, sub: String? = null,
+    shape: RoundedCornerShape = RoundedCornerShape(14.dp), fontSize: Int = 15, sub: String? = null, icon: Int? = null,
 ) {
+    val src = remember { MutableInteractionSource() }
     val p = LocalPalette.current
     val (bg, fg, border) = when (style) {
         BtnStyle.FILLED -> Triple(p.accent, p.onAccent, p.accent)
@@ -181,10 +186,14 @@ fun Btn(
     }
     Surface(
         onClick = onClick, enabled = enabled, shape = shape, color = bg, contentColor = fg, border = BorderStroke(1.dp, border),
-        modifier = modifier.defaultMinSize(minHeight = 44.dp).alpha(if (enabled) 1f else 0.5f),
+        interactionSource = src,
+        modifier = modifier.pressBounce(src).defaultMinSize(minHeight = 44.dp).alpha(if (enabled) 1f else 0.5f),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(text, fontWeight = FontWeight.SemiBold, fontSize = fontSize.sp, color = fg, textAlign = TextAlign.Center)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+                Text(text, fontWeight = FontWeight.SemiBold, fontSize = fontSize.sp, color = fg, textAlign = TextAlign.Center)
+            }
             if (sub != null) Tiny(sub, align = TextAlign.Center)
         }
     }
@@ -192,28 +201,33 @@ fun Btn(
 
 /** A rounded pill you pick from, like a filter or a book. */
 @Composable
-fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Pill(text: String, selected: Boolean, count: Int? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val src = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(if (selected) p.accent else p.card, label = "pillBg")
+    val fg = if (selected) p.onAccent else p.ink
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(18.dp), color = if (selected) p.accent else p.card,
-        border = BorderStroke(1.dp, if (selected) p.accent else p.line2), modifier = Modifier.heightIn(min = 36.dp),
+        onClick = onClick, shape = RoundedCornerShape(18.dp), color = bg, interactionSource = src,
+        border = BorderStroke(1.dp, if (selected) p.accent else p.line2), modifier = Modifier.pressBounce(src).heightIn(min = 36.dp),
     ) {
-        Box(Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (selected) p.onAccent else p.ink, maxLines = 1)
+        Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+            if (count != null) Text("$count", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = fg.copy(alpha = .7f), maxLines = 1)
         }
     }
 }
 
 /** A round 44 button, filled with the accent or white. */
 @Composable
-fun RoundButton(icon: Int, description: String, onClick: () -> Unit, filled: Boolean = false, tint: Color? = null) {
+fun RoundButton(icon: Int, description: String, onClick: () -> Unit, filled: Boolean = false, tint: Color? = null, iconModifier: Modifier = Modifier) {
     val p = LocalPalette.current
+    val src = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(if (filled) p.accent else p.card)
+        Modifier.pressBounce(src, .9f).size(44.dp).clip(CircleShape).background(if (filled) p.accent else p.card)
             .border(1.dp, if (filled) p.accent else p.line, CircleShape)
-            .clickable(onClickLabel = description, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = src, indication = LocalIndication.current, onClickLabel = description, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription = description, tint = tint ?: if (filled) p.onAccent else p.ink, modifier = Modifier.size(22.dp)) }
+    ) { Icon(painterResource(icon), contentDescription = description, tint = tint ?: if (filled) p.onAccent else p.ink, modifier = iconModifier.size(22.dp)) }
 }
 
 /** Minus, the value, plus. */

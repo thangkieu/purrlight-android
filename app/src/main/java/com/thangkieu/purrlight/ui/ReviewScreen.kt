@@ -120,6 +120,7 @@ fun ReviewScreen(vm: MainViewModel) {
     var lastGrade by remember { mutableStateOf(Grade.GOOD) }
     var busy by remember { mutableStateOf(false) }
     var party by remember { mutableStateOf(false) }
+    var hops by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val still = motionOff()
@@ -145,6 +146,7 @@ fun ReviewScreen(vm: MainViewModel) {
             val days = vm.rate(h.id, g)
             mood = moodFor(g)
             say = saying(g, days)
+            hops++
             stamp = null
             if (left.size == 1) party = true
             busy = false
@@ -166,11 +168,12 @@ fun ReviewScreen(vm: MainViewModel) {
                 ) {
                     Cat(
                         56.dp, if (wiggle.value > 0f) Mood.HAPPY else mood,
-                        modifier = Modifier.graphicsLayer { rotationZ = kotlin.math.sin(wiggle.value * 4 * Math.PI).toFloat() * 8f },
+                        modifier = Modifier.hop(hops).graphicsLayer { rotationZ = kotlin.math.sin(wiggle.value * 4 * Math.PI).toFloat() * 8f },
                     )
                     Text(
                         say ?: if (left.size == 1) "Mrrp. One for today." else "Mrrp. ${left.size} for today.",
                         modifier = Modifier
+                            .pop(say, .82f)
                             .widthIn(max = 190.dp)
                             .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 4.dp))
                             .background(p.card)
@@ -192,15 +195,15 @@ fun ReviewScreen(vm: MainViewModel) {
                         val now = cur?.id == h.id
                         if (now) {
                             // The one you're on: full colour on a soft round badge, a size up from the rest.
-                            Box(Modifier.size(32.dp).clip(CircleShape).background(p.accentSoft).border(1.5.dp, p.accent, CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.pulseRing(p.accent).size(32.dp).clip(CircleShape).background(p.accentSoft).border(1.5.dp, p.accent, CircleShape), contentAlignment = Alignment.Center) {
                                 Paw(true, p.accent, size = 22.dp)
                             }
                         } else {
-                            Paw(true, if (done) p.accent else p.line2)
+                            Paw(true, if (done) p.accent else p.line2, Modifier.pop(done, .5f))
                         }
                     }
                     Spacer(Modifier.size(6.dp))
-                    Small("${set.size - left.size} of ${set.size}")
+                    Small("${set.size - left.size} of ${set.size}", Modifier.pop(left.size, .85f))
                 }
             }
         }
@@ -301,6 +304,7 @@ private fun HighlightCard(h: HighlightEntity, book: Pair<String, String>?, modif
                 RoundButton(
                     if (h.fav) R.drawable.ic_heart_fill else R.drawable.ic_heart,
                     if (h.fav) "Remove from favourites" else "Add to favourites", onFav, tint = p.heart,
+                    iconModifier = Modifier.beat(h.fav),
                 )
             }
             Chip(
@@ -345,7 +349,8 @@ private fun GradeButton(g: Grade, days: Int, modifier: Modifier, onClick: () -> 
         Grade.GOOD -> { bg = p.accent; fg = p.onAccent; sub = p.onAccentSub; border = p.accent }
         Grade.EASY -> { bg = p.accentSoft; fg = p.accentDark; sub = p.accentDark; border = androidx.compose.ui.graphics.lerp(p.accentSoft, p.accent, .3f) }
     }
-    Surface(onClick = onClick, modifier = modifier.height(66.dp), shape = RoundedCornerShape(16.dp), color = bg, border = BorderStroke(1.dp, border)) {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Surface(onClick = onClick, modifier = modifier.pressBounce(src, .94f).height(66.dp), shape = RoundedCornerShape(16.dp), color = bg, border = BorderStroke(1.dp, border), interactionSource = src) {
         // Tight line heights, so the two lines sit together in the middle with even space above and below.
         Column(
             Modifier.padding(horizontal = 8.dp),
@@ -389,10 +394,10 @@ private fun Done(total: Int, streak: Int, week: List<Boolean>, setDay: Long, hou
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            Box(Modifier.clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Pet the cat", role = Role.Button) { petted = !petted }) {
+            Box(Modifier.jumpIn().clip(RoundedCornerShape(24.dp)).clickable(onClickLabel = "Pet the cat", role = Role.Button) { petted = !petted }) {
                 Cat(150.dp, if (petted) Mood.HAPPY else if (party) Mood.STAR else Mood.SLEEP, bob = true)
             }
-            Text(if (party) "Purr-fect! All $total done" else "All $total done", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp, textAlign = TextAlign.Center)
+            Text(if (party) "Purr-fect! All $total done" else "All $total done", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.jumpIn(140, 12f))
             Text(
                 (if (party && streak > 1) "That’s a $streak-day streak. " else "") + (if (petted) "Purrrr… " else "") +
                     "The cat’s napping until tomorrow at ${hourLabel(hour)}." + if (reminder) " I’ll nudge you then." else "",
@@ -404,7 +409,7 @@ private fun Done(total: Int, streak: Int, week: List<Boolean>, setDay: Long, hou
             ) {
                 week.forEachIndexed { i, on ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Paw(on, if (on) p.accent else p.line2)
+                        Paw(on, if (on) p.accent else p.line2, Modifier.jumpIn(220L + i * 50L, 10f))
                         val day = LocalDate.ofEpochDay(setDay - 6 + i)
                         Tiny(if (i == 6) "Today" else day.dayOfWeek.getDisplayName(DayStyle.NARROW, Locale.getDefault()))
                     }
