@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -90,24 +91,37 @@ private fun path(vararg pts: Float, close: Boolean = true) = Path().apply {
 }
 
 
-/** A paw print, filled or as an outline. */
+/** A paw print: a soft main pad and four toe beans. Unfilled paws are the same shape in a lighter colour. */
 @Composable
 fun Paw(filled: Boolean, color: Color, modifier: Modifier = Modifier, size: Dp = 22.dp) {
     Canvas(modifier.width(size).aspectRatio(1f)) { drawPaw(filled, color, this.size.width / 24f) }
 }
 
+private val PawPad = PathParser().parsePathString(
+    "M12 11.3c2.7 0 5.7 3.1 5.7 5.7 0 2.1-1.5 3.3-3.2 3.3-1.1 0-1.7-.6-2.5-.6s-1.4.6-2.5.6c-1.7 0-3.2-1.2-3.2-3.3 0-2.6 3-5.7 5.7-5.7z",
+).toPath()
+
+/** The toes: centre x, centre y, half width, half height and tilt, in a 24 by 24 box. */
+private val Toes = listOf(
+    floatArrayOf(5.3f, 10.6f, 1.85f, 2.35f, -22f),
+    floatArrayOf(8.9f, 6.6f, 2f, 2.6f, -8f),
+    floatArrayOf(15.1f, 6.6f, 2f, 2.6f, 8f),
+    floatArrayOf(18.7f, 10.6f, 1.85f, 2.35f, 22f),
+)
+
+@Suppress("UNUSED_PARAMETER")
 fun DrawScope.drawPaw(filled: Boolean, color: Color, s: Float, at: Offset = Offset.Zero) {
-    val style = if (filled) null else Stroke(1.6f * s)
-    fun o(cx: Float, cy: Float, rx: Float, ry: Float) {
-        val tl = Offset(at.x + (cx - rx) * s, at.y + (cy - ry) * s)
-        val sz = Size(rx * 2 * s, ry * 2 * s)
-        if (style == null) drawOval(color, tl, sz) else drawOval(color, tl, sz, style = style)
+    withTransform({
+        translate(at.x, at.y)
+        scale(s, s, Offset.Zero)
+    }) {
+        drawPath(PawPad, color)
+        for (t in Toes) {
+            withTransform({ rotate(t[4], Offset(t[0], t[1])) }) {
+                drawOval(color, Offset(t[0] - t[2], t[1] - t[3]), Size(t[2] * 2, t[3] * 2))
+            }
+        }
     }
-    o(12f, 15.5f, 4.6f, 3.8f)
-    o(6f, 10f, 1.9f, 2.4f)
-    o(9.6f, 6.4f, 1.9f, 2.5f)
-    o(14.4f, 6.4f, 1.9f, 2.5f)
-    o(18f, 10f, 1.9f, 2.4f)
 }
 
 /** Paws and stars falling once over the done screen. Nothing falls when animations are off. */

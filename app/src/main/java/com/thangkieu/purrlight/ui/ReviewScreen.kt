@@ -189,7 +189,7 @@ fun ReviewScreen(vm: MainViewModel) {
                     for (h in set) {
                         val done = isRated(h, setDay)
                         val now = cur?.id == h.id
-                        Paw(done, if (done || now) p.accent else p.sub.copy(alpha = .55f))
+                        Paw(true, when { done -> p.accent; now -> p.accent.copy(alpha = .4f); else -> p.line2 })
                     }
                     Spacer(Modifier.size(6.dp))
                     Small("${set.size - left.size} of ${set.size}")
@@ -316,6 +316,15 @@ private fun HighlightCard(h: HighlightEntity, book: Pair<String, String>?, modif
     }
 }
 
+/** Text with no extra space above the first line or below the last. */
+private val tight = androidx.compose.ui.text.TextStyle(
+    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+        alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+        trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+    ),
+)
+
 @Composable
 private fun GradeButton(g: Grade, days: Int, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -328,17 +337,22 @@ private fun GradeButton(g: Grade, days: Int, modifier: Modifier, onClick: () -> 
         Grade.GOOD -> { bg = p.accent; fg = p.onAccent; sub = p.onAccentSub; border = p.accent }
         Grade.EASY -> { bg = p.accentSoft; fg = p.accentDark; sub = p.accentDark; border = androidx.compose.ui.graphics.lerp(p.accentSoft, p.accent, .3f) }
     }
-    Surface(onClick = onClick, modifier = modifier.height(64.dp), shape = RoundedCornerShape(16.dp), color = bg, border = BorderStroke(1.dp, border)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Surface(onClick = onClick, modifier = modifier.height(66.dp), shape = RoundedCornerShape(16.dp), color = bg, border = BorderStroke(1.dp, border)) {
+        // Tight line heights, so the two lines sit together in the middle with even space above and below.
+        Column(
+            Modifier.padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (g) {
-                    Grade.AGAIN -> Icon(painterResource(R.drawable.ic_again), null, Modifier.size(18.dp), tint = fg)
-                    Grade.GOOD -> Paw(true, fg, size = 18.dp)
-                    Grade.EASY -> Icon(painterResource(R.drawable.ic_star), null, Modifier.size(18.dp), tint = fg)
+                    Grade.AGAIN -> Icon(painterResource(R.drawable.ic_again), null, Modifier.size(16.dp), tint = fg)
+                    Grade.GOOD -> Paw(true, fg, size = 17.dp)
+                    Grade.EASY -> Icon(painterResource(R.drawable.ic_star), null, Modifier.size(16.dp), tint = fg)
                 }
-                Text(g.label, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(g.label, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp, style = tight)
             }
-            Text(if (days == 1) "tomorrow" else "$days days", color = sub, fontSize = 12.sp)
+            Text(if (days == 1) "tomorrow" else "$days days", color = sub, fontSize = 12.sp, lineHeight = 14.sp, style = tight)
         }
     }
 }
