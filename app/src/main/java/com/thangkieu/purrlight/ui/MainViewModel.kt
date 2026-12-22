@@ -100,6 +100,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteBook(id: Long) = viewModelScope.launch(Dispatchers.IO) { repo.deleteBook(id); repo.ensureSet() }
     fun startEmpty() = viewModelScope.launch(Dispatchers.IO) { repo.startEmpty() }
     fun addSamples() = viewModelScope.launch(Dispatchers.IO) { repo.addSamples() }
+    fun addSamplesIfEmpty() = viewModelScope.launch(Dispatchers.IO) { if (repo.dao.count() == 0) repo.addSamples() }
+    fun openFirstBook() = viewModelScope.launch { repo.dao.allBooks().minByOrNull { it.title }?.let { go(Screen.Book(it.id)) } }
+    fun openFirstHighlight() = viewModelScope.launch { repo.dao.allHighlights().firstOrNull { it.note.isNotBlank() }?.let { go(Screen.Edit(it.id)) } }
 
     suspend fun highlight(id: Long): HighlightEntity? = withContext(Dispatchers.IO) { repo.dao.highlight(id) }
 

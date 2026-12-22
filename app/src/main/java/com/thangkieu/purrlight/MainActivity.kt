@@ -55,6 +55,18 @@ class MainActivity : ComponentActivity() {
 
     /** The reminder and the widget open a highlight to rate; text shared from another app opens Add. */
     private fun handle(intent: Intent?) {
+        // Used by the emulator check to open a screen and take its picture.
+        if (intent?.getBooleanExtra("demo", false) == true) vm.addSamplesIfEmpty()
+        when (intent?.getStringExtra("tab")) {
+            "review" -> vm.tab(Screen.Review)
+            "library" -> vm.tab(Screen.Library)
+            "settings" -> vm.tab(Screen.Settings)
+            "backup" -> { vm.tab(Screen.Settings); vm.go(Screen.Backup) }
+            "import" -> { vm.tab(Screen.Settings); vm.go(Screen.Import) }
+            "add" -> { vm.tab(Screen.Library); vm.go(Screen.Add()) }
+            "book" -> { vm.tab(Screen.Library); vm.openFirstBook() }
+            "edit" -> { vm.tab(Screen.Library); vm.openFirstHighlight() }
+        }
         when (intent?.action) {
             ACTION_OPEN_HIGHLIGHT -> {
                 val id = intent.getLongExtra(EXTRA_HIGHLIGHT_ID, -1L)

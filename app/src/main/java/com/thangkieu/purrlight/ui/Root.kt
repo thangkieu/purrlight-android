@@ -1,17 +1,28 @@
 package com.thangkieu.purrlight.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.thangkieu.purrlight.R
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,14 +57,16 @@ fun PurrlightRoot(vm: MainViewModel) {
         BackHandler(enabled = vm.stack.size > 1) { vm.back() }
         Scaffold(
             containerColor = p.bg,
-            snackbarHost = { SnackbarHost(snack) },
+            snackbarHost = { SnackbarHost(snack) { data -> Toast(data.visuals.message) } },
             bottomBar = {
                 if (vm.stack.size == 1 && !first) {
-                    NavigationBar(containerColor = p.card) {
-                        val colors = NavigationBarItemDefaults.colors(indicatorColor = p.accentSoft, selectedIconColor = p.accentDark, selectedTextColor = p.ink)
-                        NavigationBarItem(top == Screen.Review, { vm.tab(Screen.Review) }, { Icon(Icons.Filled.Home, null) }, label = { Text("Review") }, colors = colors)
-                        NavigationBarItem(top == Screen.Library, { vm.tab(Screen.Library) }, { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text("Library") }, colors = colors)
-                        NavigationBarItem(top == Screen.Settings, { vm.tab(Screen.Settings) }, { Icon(Icons.Filled.Settings, null) }, label = { Text("Settings") }, colors = colors)
+                    Column(Modifier.background(p.card).navigationBarsPadding()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+                        Row(Modifier.fillMaxWidth().height(68.dp)) {
+                            NavItem("Review", R.drawable.ic_review, top == Screen.Review) { vm.tab(Screen.Review) }
+                            NavItem("Library", R.drawable.ic_library, top == Screen.Library) { vm.tab(Screen.Library) }
+                            NavItem("Settings", R.drawable.ic_settings, top == Screen.Settings) { vm.tab(Screen.Settings) }
+                        }
                     }
                 }
             },
@@ -73,5 +86,18 @@ fun PurrlightRoot(vm: MainViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(label: String, icon: Int, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val c = if (selected) p.accent else p.sub
+    Column(
+        Modifier.weight(1f).fillMaxHeight().selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = c, modifier = Modifier.size(22.dp))
+        Text(label, fontSize = 12.sp, color = c, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
     }
 }

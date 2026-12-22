@@ -74,7 +74,7 @@ object Widgets {
 private class Colors(seed: Color) {
     private val l = palette(seed, false)
     private val d = palette(seed, true)
-    val bg = ColorProvider(l.card, d.card)
+    val bg = ColorProvider(l.bg, d.bg)
     val ink = ColorProvider(l.ink, d.ink)
     val sub = ColorProvider(l.sub, d.sub)
     val accentDark = ColorProvider(l.accentDark, d.accentDark)
@@ -119,20 +119,20 @@ class WideWidget : GlanceAppWidget() {
 private fun WideContent(context: Context, t: Today, c: Colors, hour: Int) {
     val h = t.left.firstOrNull()
     Column(
-        GlanceModifier.fillMaxSize().background(c.bg).cornerRadius(24.dp).padding(16.dp)
+        GlanceModifier.fillMaxSize().background(c.bg).cornerRadius(28.dp).padding(horizontal = 20.dp, vertical = 16.dp)
             .clickable(actionStartActivity(openIntent(context, h?.id))),
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (t.total == 0) "Purrlight" else "Today · ${t.left.size} of ${t.total} left",
-                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.accentDark),
+                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.accentDark),
                 modifier = GlanceModifier.defaultWeight(),
             )
-            Image(ImageProvider(if (h != null) R.drawable.cat_peek else R.drawable.cat_sleep), contentDescription = null, modifier = GlanceModifier.size(40.dp))
+            Image(ImageProvider(if (h != null) R.drawable.cat_idle else R.drawable.cat_sleep), contentDescription = null, modifier = GlanceModifier.size(width = 56.dp, height = 44.dp))
         }
         Spacer(GlanceModifier.height(6.dp))
         if (h != null) {
-            Text("“${h.text}”", style = TextStyle(fontSize = 17.sp, fontFamily = FontFamily.Serif, color = c.ink), maxLines = 4)
+            Text("“${h.text}”", style = TextStyle(fontSize = 18.sp, fontFamily = FontFamily.Serif, color = c.ink), maxLines = 4)
             Spacer(GlanceModifier.defaultWeight())
             Text((t.book?.title ?: "") + " · tap to read and rate", style = TextStyle(fontSize = 12.sp, color = c.sub), maxLines = 1)
         } else {
@@ -162,19 +162,20 @@ class SmallWidget : GlanceAppWidget() {
 
 @Composable
 private fun SmallContent(context: Context, t: Today, c: Colors) {
-    Box(
-        GlanceModifier.fillMaxSize().background(c.accent).cornerRadius(24.dp).padding(14.dp)
+    Column(
+        GlanceModifier.fillMaxSize().background(c.accent).cornerRadius(28.dp).padding(18.dp)
             .clickable(actionStartActivity(openIntent(context, t.left.firstOrNull()?.id))),
     ) {
-        Column(GlanceModifier.fillMaxSize()) {
-            Image(ImageProvider(if (t.left.isNotEmpty()) R.drawable.cat_peek else R.drawable.cat_sleep), contentDescription = null, modifier = GlanceModifier.size(36.dp))
-            Spacer(GlanceModifier.defaultWeight())
-            Text("${t.left.size}", style = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, color = c.onAccent))
-            Text(
-                when { t.total == 0 -> "nothing yet"; t.left.isEmpty() -> "all done today"; else -> "left to rate today" },
-                style = TextStyle(fontSize = 13.sp, color = c.onAccentSub), maxLines = 1,
-            )
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Text("“", style = TextStyle(fontSize = 28.sp, fontFamily = FontFamily.Serif, color = c.onAccent), modifier = GlanceModifier.defaultWeight())
+            Image(ImageProvider(if (t.left.isNotEmpty()) R.drawable.cat_idle else R.drawable.cat_sleep), contentDescription = null, modifier = GlanceModifier.size(width = 44.dp, height = 36.dp))
         }
+        Spacer(GlanceModifier.defaultWeight())
+        Text("${t.left.size}", style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Bold, color = c.onAccent))
+        Text(
+            when { t.total == 0 -> "nothing yet"; t.left.isEmpty() -> "all done today"; else -> "left to rate today" },
+            style = TextStyle(fontSize = 13.sp, color = c.onAccentSub), maxLines = 1,
+        )
     }
 }
 

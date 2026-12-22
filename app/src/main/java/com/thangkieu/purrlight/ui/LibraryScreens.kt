@@ -1,11 +1,11 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.thangkieu.purrlight.ui
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,27 +16,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,15 +39,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.thangkieu.purrlight.R
 import com.thangkieu.purrlight.core.Notes
-import com.thangkieu.purrlight.core.Schedule
 import com.thangkieu.purrlight.data.HighlightEntity
-import com.thangkieu.purrlight.data.plural
 import kotlinx.coroutines.launch
 
 private enum class Filter(val label: String) { ALL("All books"), FAV("Favourites"), DUE("Due today") }
@@ -65,11 +60,14 @@ fun dueLabel(h: HighlightEntity, today: Long): String {
     val d = h.dueDay ?: return "new"
     return when {
         d == today -> "due today"
-        d < today -> "due ${today - d} ${plural((today - d).toInt(), "day")} ago"
+        d < today -> "due ${count((today - d).toInt(), "day")} ago"
         d - today == 1L -> "back tomorrow"
         else -> "back in ${d - today} days"
     }
 }
+
+/** The quote style for lists: Source Serif 16. */
+private val listQuote = TextStyle(fontFamily = QuoteFont, fontSize = 16.sp, lineHeight = 23.sp)
 
 @Composable
 fun LibraryScreen(vm: MainViewModel) {
@@ -83,32 +81,37 @@ fun LibraryScreen(vm: MainViewModel) {
     val byId = books.associateBy { it.id }
     val showBooks = q.isBlank() && filter == Filter.ALL
 
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { Header("Library") { Text("${all.size} ${plural(all.size, "highlight")}", color = p.sub) } }
-            item {
-                OutlinedTextField(
-                    value = q, onValueChange = { q = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    placeholder = { Text("Search highlights and notes") },
-                    shape = RoundedCornerShape(16.dp),
-                )
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Library", style = h2, modifier = Modifier.weight(1f))
+                RoundButton(R.drawable.ic_plus, "Add a highlight", { vm.go(Screen.Add()) }, filled = true)
             }
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (f in Filter.entries) FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) })
-                }
+            OutlinedTextField(
+                value = q, onValueChange = { q = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("Search highlights and notes", color = p.sub) },
+                textStyle = TextStyle(fontFamily = Inter, fontSize = 16.sp, color = p.ink),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = p.line2, focusedBorderColor = p.accent, unfocusedContainerColor = p.card, focusedContainerColor = p.card, cursorColor = p.accent),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (f in Filter.entries) Pill(f.label, filter == f) { filter = f }
             }
+        }
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
             if (showBooks) {
+                item { Small("${count(all.size, "highlight")} in ${count(rows.size, "book")}", Modifier.padding(top = 4.dp)) }
                 if (rows.isEmpty()) item { EmptyCat("No highlights yet", "The cat is waiting for your first one.") }
-                items(rows, key = { "b" + it.id }) { b ->
-                    Surface(onClick = { vm.go(Screen.Book(b.id)) }, shape = RoundedCornerShape(18.dp), color = p.card, border = BorderStroke(1.dp, p.line), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                listOfNotNull(b.author.takeIf { it.isNotBlank() }, "${b.count} ${plural(b.count, "highlight")}", if (b.notes > 0) "${b.notes} ${plural(b.notes, "note")}" else null).joinToString(" · "),
-                                color = p.sub, style = MaterialTheme.typography.bodyMedium,
-                            )
+                itemsIndexed(rows, key = { _, b -> "b" + b.id }) { i, b ->
+                    Card(onClick = { vm.go(Screen.Book(b.id)) }) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            BookTile(b.title, i)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(b.title, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, color = p.ink)
+                                if (b.author.isNotBlank()) Small(b.author)
+                                Tiny("${count(b.count, "highlight")} · ${count(b.notes, "note")}")
+                            }
+                            Chevron()
                         }
                     }
                 }
@@ -118,51 +121,42 @@ fun LibraryScreen(vm: MainViewModel) {
                     (filter != Filter.FAV || h.fav) && (filter != Filter.DUE || (h.dueDay != null && h.dueDay <= today)) &&
                         Notes.matches(q, h.text, h.note, b?.title ?: "", b?.author ?: "")
                 }
-                item { Text(if (hits.isEmpty()) "" else "${hits.size} ${plural(hits.size, "highlight")}", color = p.sub) }
                 if (hits.isEmpty()) item {
-                    EmptyCat(
-                        "The cat looked everywhere.",
-                        if (q.isNotBlank()) "Nothing matches. Accents don’t matter, and every word must match." else "Nothing here yet.",
-                        squint = true,
-                    )
+                    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Cat(96.dp, Mood.SQUINT)
+                        Text("The cat looked everywhere.", fontWeight = FontWeight.Bold, color = p.ink, fontSize = 13.sp)
+                        Small(if (q.isNotBlank()) "Nothing matches. Accents don’t matter, and every word must match." else "Nothing here yet.", align = TextAlign.Center)
+                    }
+                } else item { Small(count(hits.size, "highlight"), Modifier.padding(top = 4.dp)) }
+                itemsIndexed(hits, key = { _, h -> "h" + h.id }) { _, h ->
+                    Card(onClick = { vm.go(Screen.Edit(h.id)) }) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("“${h.text}”", style = listQuote, color = p.ink)
+                            Tiny(listOfNotNull(byId[h.bookId]?.title, dueLabel(h, today), if (h.fav) "favourite" else null).joinToString(" · "))
+                        }
+                    }
                 }
-                items(hits, key = { "h" + it.id }) { h -> HighlightRow(h, byId[h.bookId]?.title, today) { vm.go(Screen.Edit(h.id)) } }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { vm.go(Screen.Add()) },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Add") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        )
     }
 }
 
+/** The coloured book spine with the title's first letter, as in the prototype. */
 @Composable
-fun EmptyCat(title: String, text: String, squint: Boolean = false) {
+private fun BookTile(title: String, i: Int) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (squint) Cat(96.dp, Mood.SQUINT, book = false) else Cat(110.dp, Mood.SLEEP)
-        Text(title, fontWeight = FontWeight.SemiBold, color = p.ink, textAlign = TextAlign.Center)
-        Text(text, color = p.sub, textAlign = TextAlign.Center)
-    }
+    Box(
+        Modifier.size(40.dp, 52.dp).clip(RoundedCornerShape(6.dp)).background(if (p.dark) Tints[i % Tints.size].copy(alpha = .22f) else Tints[i % Tints.size]).padding(bottom = 6.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) { Text(title.take(1).uppercase(), fontFamily = QuoteFont, fontSize = 18.sp, color = p.ink) }
 }
 
 @Composable
-private fun HighlightRow(h: HighlightEntity, book: String?, today: Long, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = p.card, border = BorderStroke(1.dp, p.line), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(h.text, style = quoteStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize, lineHeight = MaterialTheme.typography.bodyLarge.lineHeight), maxLines = 4, overflow = TextOverflow.Ellipsis)
-            if (h.note.isNotBlank()) Text("Note: ${h.note}", color = p.body2, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    listOfNotNull(book, h.location.takeIf { it.isNotBlank() }, dueLabel(h, today)).joinToString(" · "),
-                    color = p.sub, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
-                )
-                if (h.fav) Icon(Icons.Filled.Favorite, contentDescription = "Favourite", tint = Color(0xFFD9466F), modifier = Modifier.heightIn(max = 16.dp))
-            }
-        }
+fun EmptyCat(title: String, text: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Cat(110.dp, Mood.SLEEP)
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = LocalPalette.current.ink, textAlign = TextAlign.Center)
+        Small(text, align = TextAlign.Center)
     }
 }
 
@@ -174,25 +168,38 @@ fun BookScreen(vm: MainViewModel, id: Long) {
     val book = books.firstOrNull { it.id == id }
     val hs = all.filter { it.bookId == id }.sortedBy { it.position }
     var confirm by remember { mutableStateOf(false) }
-    if (book == null) { Header("Book", onBack = { vm.back() }); return }
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Header(book.title, onBack = { vm.back() }) {
-                IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete book") }
+    if (book == null) { Column(Modifier.padding(16.dp)) { BackLink("Library", { vm.back() }) }; return }
+    val today = vm.today()
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().background(p.card).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.padding(start = 0.dp)) { BackLink("Library", { vm.back() }) }
+            Text(book.title, style = h2, color = p.ink)
+            Small(listOfNotNull(book.author.takeIf { it.isNotBlank() }, count(hs.size, "highlight"), count(hs.count { it.note.isNotBlank() }, "note")).joinToString(" · "))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Btn("Add highlight", { vm.go(Screen.Add(bookId = id)) }, Modifier.weight(1f))
+                Btn("Delete book", { confirm = true }, style = BtnStyle.DANGER_ALT)
             }
         }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(listOfNotNull(book.author.takeIf { it.isNotBlank() }, "${hs.size} ${plural(hs.size, "highlight")}").joinToString(" · "), color = p.sub, modifier = Modifier.weight(1f))
-                Button(onClick = { vm.go(Screen.Add(bookId = id)) }) { Text("Add") }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+            if (hs.isEmpty()) item { EmptyCat("No highlights yet", "The cat is waiting for your first one.") }
+            itemsIndexed(hs, key = { _, h -> h.id }) { i, h ->
+                Card(onClick = { vm.go(Screen.Edit(h.id)) }) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.sub, modifier = Modifier.width(24.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(h.text, style = listQuote, color = p.ink)
+                            if (h.note.isNotBlank()) Text("Note: ${h.note}", fontSize = 13.sp, lineHeight = 19.sp, color = p.body2)
+                            Tiny(listOfNotNull(h.location.takeIf { it.isNotBlank() }, dueLabel(h, today), if (h.fav) "favourite" else null).joinToString(" · "))
+                        }
+                    }
+                }
             }
         }
-        if (hs.isEmpty()) item { EmptyCat("No highlights in this book yet", "Add one, or import a note with the same name.") }
-        items(hs, key = { it.id }) { h -> HighlightRow(h, null, vm.today()) { vm.go(Screen.Edit(h.id)) } }
     }
     if (confirm) Confirm(
         "Delete this book?",
-        "All ${hs.size} ${plural(hs.size, "highlight")} and notes in it go, with their review history. This can’t be undone.",
+        "All ${count(hs.size, "highlight")} and notes in it go, with their review history. This can’t be undone.",
         "Delete book", danger = true,
         onYes = { vm.deleteBook(id); vm.back(); vm.say("Book deleted.") }, onDismiss = { confirm = false },
     )
@@ -204,38 +211,34 @@ fun EditScreen(vm: MainViewModel, id: Long) {
     val all by vm.highlights.collectAsState()
     val books by vm.books.collectAsState()
     val h = all.firstOrNull { it.id == id }
-    if (h == null) { Header("Highlight", onBack = { vm.back() }); return }
+    if (h == null) { Column(Modifier.padding(16.dp)) { BackLink("Library", { vm.back() }) }; return }
     var text by rememberSaveable(id) { mutableStateOf(h.text) }
     var note by rememberSaveable(id) { mutableStateOf(h.note) }
     var confirm by remember { mutableStateOf(false) }
     val today = vm.today()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header("Highlight", onBack = { vm.back() }) {
-            IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete highlight") }
-        }
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(books.firstOrNull { it.id == h.bookId }?.title ?: "", color = p.sub)
-            OutlinedTextField(text, { text = it }, label = { Text("Highlight") }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp), textStyle = quoteStyle.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
-            OutlinedTextField(note, { note = it }, label = { Text("Your note") }, modifier = Modifier.fillMaxWidth())
-            Panel {
-                SwitchRow("Favourite", "Comes back at least once a month.", h.fav) { vm.setFav(id, it) }
-                Divider()
-                SectionLabel("Schedule")
-                Row {
-                    Fact("Next", dueLabel(h, today).replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
-                    Fact("Gap", if (h.interval == 0) "—" else "${h.interval} ${plural(h.interval, "day")}", Modifier.weight(1f))
+    val b = books.firstOrNull { it.id == h.bookId }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        EditBar("Edit highlight", onCancel = { vm.back() }, onSave = { vm.updateHighlight(id, text, note); vm.back(); vm.say("Saved.") }, saveEnabled = text.isNotBlank())
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Small(listOfNotNull(b?.title, b?.author?.takeIf { it.isNotBlank() }, h.location.takeIf { it.isNotBlank() }).joinToString(" · "))
+            Field("Highlight", text, { text = it }, minLines = 6, serif = true, fontSize = 17)
+            Field("Your note", note, { note = it }, minLines = 3, fontSize = 15, hint = "Leave it empty to remove the note.")
+            Card(radius = 12, onClick = { vm.setFav(id, !h.fav) }) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(if (h.fav) R.drawable.ic_heart_fill else R.drawable.ic_heart), null, tint = p.heart, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Favourite", modifier = Modifier.weight(1f), color = p.ink)
+                    Small(if (h.fav) "Back at least monthly" else "Off")
                 }
-                Row {
-                    Fact("Ease", "%.2f".format(h.ease), Modifier.weight(1f))
-                    Fact("Times rated", "${h.reps}", Modifier.weight(1f))
-                }
-                Text("Editing keeps the schedule.", color = p.sub, style = MaterialTheme.typography.bodySmall)
             }
-            Button(
-                onClick = { vm.updateHighlight(id, text, note); vm.back(); vm.say("Saved.") },
-                enabled = text.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Save") }
-            Spacer(Modifier.height(24.dp))
+            Card(radius = 12, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                Row { Fact("Next review", when { h.dueDay == null -> "Not seen yet"; h.dueDay <= today -> "Today"; else -> "In ${h.dueDay - today} days" }, Modifier.weight(1f)); Fact("Current gap", if (h.interval == 0) "—" else count(h.interval, "day"), Modifier.weight(1f)) }
+                Spacer(Modifier.height(12.dp))
+                Row { Fact("Last rating", com.thangkieu.purrlight.core.Grade.of(h.lastGrade)?.label ?: "—", Modifier.weight(1f)); Fact("Times rated", "${h.reps}", Modifier.weight(1f)) }
+                Spacer(Modifier.height(12.dp))
+                Tiny("Editing the text keeps this schedule.")
+            }
+            Btn("Delete highlight", { confirm = true }, Modifier.fillMaxWidth(), BtnStyle.DANGER_ALT)
         }
     }
     if (confirm) Confirm(
@@ -247,8 +250,8 @@ fun EditScreen(vm: MainViewModel, id: Long) {
 @Composable
 private fun Fact(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
-        Text(label, color = LocalPalette.current.sub, style = MaterialTheme.typography.labelMedium)
-        Text(value, fontWeight = FontWeight.Medium)
+        Tiny(label)
+        Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = LocalPalette.current.ink)
     }
 }
 
@@ -273,41 +276,42 @@ fun AddScreen(vm: MainViewModel, start: Screen.Add) {
     }
     // A shared title that matches a book you have files it there.
     val match = books.firstOrNull { it.title.equals(title.trim(), ignoreCase = true) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header("Add", onBack = { vm.back() })
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel("Book")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (b in books) FilterChip(selected = bookId == b.id, onClick = { chosen = b.id }, label = { Text(b.title, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                FilterChip(selected = bookId == -1L, onClick = { chosen = -1L }, label = { Text("New book") }, leadingIcon = { Icon(Icons.Filled.Add, null) })
+    fun save() {
+        val target = if (bookId == -1L) match?.id else bookId
+        vm.addHighlight(target, title, author, text, note)
+        vm.back()
+        vm.say("Saved to ${if (target != null) books.firstOrNull { it.id == target }?.title ?: "your book" else title.ifBlank { Notes.INBOX }}.")
+    }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        EditBar("New highlight", onCancel = { vm.back() }, onSave = { save() }, saveEnabled = text.isNotBlank() && !busy, cancelChevron = false)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Book", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (b in books) Pill(b.title, bookId == b.id) { chosen = b.id }
+                    Pill("+ New book", bookId == -1L) { chosen = -1L }
+                }
+                if (bookId == -1L) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Title", title, { title = it }, Modifier.weight(1f), placeholder = "Book title", singleLine = true, labelSmall = true)
+                        Field("Author", author, { author = it }, Modifier.weight(1f), placeholder = "Author", singleLine = true, labelSmall = true)
+                    }
+                    if (match != null) Tiny("This goes into ${match.title}, which you already have.")
+                }
             }
-            if (bookId == -1L) {
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, placeholder = { Text("Leave empty for Inbox") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(author, { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (match != null) Text("This goes into ${match.title}, which you already have.", color = p.sub, style = MaterialTheme.typography.bodySmall)
+            Field("Highlight", text, { text = it }, placeholder = "Paste or type the passage", minLines = 5, serif = true, fontSize = 17)
+            Field("Your note (optional)", note, { note = it }, placeholder = "What it means to you", singleLine = true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(1.dp).background(p.line))
+                Tiny("or upload a file")
+                Box(Modifier.weight(1f).height(1.dp).background(p.line))
             }
-            SectionLabel("Highlight")
-            OutlinedTextField(text, { text = it }, label = { Text("Type or paste a highlight") }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp))
-            OutlinedTextField(note, { note = it }, label = { Text("Your note (optional)") }, modifier = Modifier.fillMaxWidth())
-            Button(
-                onClick = {
-                    val target = if (bookId == -1L) match?.id else bookId
-                    vm.addHighlight(target, title, author, text, note)
-                    vm.back()
-                    vm.say("Saved to ${if (target != null) books.firstOrNull { it.id == target }?.title ?: "your book" else title.ifBlank { Notes.INBOX }}.")
-                },
-                enabled = text.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Save highlight") }
-            Spacer(Modifier.height(8.dp))
-            Panel {
-                Text("Upload files", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Notes in markdown (.md, like the bot and Readwise), Kindle’s My Clippings.txt, or the bot’s reviews.json to keep each highlight’s schedule. A note with the same name replaces that book.",
-                    color = p.sub, style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }, enabled = !busy) { Text(if (busy) "Importing…" else "Choose files") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Btn("Markdown note", { pick.launch(arrayOf("*/*")) }, Modifier.weight(1f).height(64.dp), BtnStyle.PLAIN, enabled = !busy, fontSize = 14, sub = ".md, saved as a book")
+                Btn("Kindle clippings", { pick.launch(arrayOf("text/plain")) }, Modifier.weight(1f).height(64.dp), BtnStyle.PLAIN, enabled = !busy, fontSize = 14, sub = "My Clippings.txt")
             }
-            Spacer(Modifier.height(24.dp))
+            Tiny("Same rules as the bot: a .md with the same name replaces that book, and Kindle highlights already saved are skipped. You can also share text to Purrlight from any other app, with “Title | Author” on the first line and “Note:” on the last, like you do with the bot.")
         }
     }
 }
+

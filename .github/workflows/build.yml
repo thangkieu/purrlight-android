@@ -73,10 +73,20 @@ jobs:
             adb shell am instrument -w -r com.thangkieu.purrlight.test/androidx.test.runner.AndroidJUnitRunner > device-tests.txt 2>&1 || true
             grep -E "INSTRUMENTATION_STATUS: (class|test)=|INSTRUMENTATION_STATUS_CODE|stack=|OK \(|FAILURES|Tests run" device-tests.txt | head -60 || true
             if ! grep -q "^OK (" device-tests.txt; then echo "Device tests failed"; cat device-tests.txt | head -120; exit 1; fi
+            adb shell pm clear com.thangkieu.purrlight
+            adb shell pm grant com.thangkieu.purrlight android.permission.POST_NOTIFICATIONS
             adb logcat -c
             adb shell am start -W -n com.thangkieu.purrlight/.MainActivity
-            sleep 8
-            adb exec-out screencap -p > first.png
+            sleep 6
+            adb exec-out screencap -p > shot-first.png
+            adb shell am start -W -n com.thangkieu.purrlight/.MainActivity --ez demo true --es tab review
+            sleep 6
+            adb exec-out screencap -p > shot-review.png
+            for t in library book edit add settings backup import; do adb shell am start -W -n com.thangkieu.purrlight/.MainActivity --es tab $t; sleep 4; adb exec-out screencap -p > shot-$t.png; done
+            adb shell input keyevent 4
+            adb shell am start -W -n com.thangkieu.purrlight/.MainActivity --es tab review
+            sleep 2
+            for f in shot-*.png; do if command -v convert >/dev/null; then convert "$f" -resize 360x -quality 70 "${f%.png}.jpg"; else cp "$f" "${f%.png}.jpg"; fi; echo "SHOT-BEGIN ${f%.png}"; base64 -w0 "${f%.png}.jpg"; echo; echo "SHOT-END"; done
             sh -c 'adb logcat -v time > live.txt 2>&1 &'
             adb shell monkey -p com.thangkieu.purrlight --pct-syskeys 0 --throttle 150 -s 42 -v 600 > monkey.txt 2>&1 || true
             sleep 3
@@ -101,7 +111,7 @@ jobs:
             live.txt
             monkey.txt
             device-tests.txt
-            first.png
+            shot-*.png
             screen.png
 
   release:

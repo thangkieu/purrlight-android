@@ -9,11 +9,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
+import com.thangkieu.purrlight.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +73,14 @@ import java.util.Date
 private fun whenText(ms: Long): String = if (ms <= 0) "never" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
 
 @Composable
+private fun Section(label: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(label)
+        content()
+    }
+}
+
+@Composable
 fun SettingsScreen(vm: MainViewModel) {
     val p = LocalPalette.current
     val context = LocalContext.current
@@ -78,80 +94,104 @@ fun SettingsScreen(vm: MainViewModel) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch { vm.say(if (vm.exportZip(uri)) "Saved every book as a markdown file." else "Purrlight couldn’t save that file.") }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header("Settings")
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel("Daily set")
-            Panel {
-                RowItem("Highlights a day", "Due ones first, then new ones.") {
-                    Stepper("${s.count}", { vm.setCount(s.count - 1) }, { vm.setCount(s.count + 1) }, "highlights")
-                }
-                Divider()
-                RowItem("New set at", "And the reminder, if it’s on.") {
-                    Stepper(hourLabel(s.hour), { vm.setHour(s.hour - 1) }, { vm.setHour(s.hour + 1) }, "time")
-                }
-                Divider()
-                SwitchRow("Daily reminder", "Set on the phone, so it comes on time with no internet.", s.reminder) { on ->
-                    if (on && Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setReminder(on)
+    val locks = s.lockBackups && !s.passphrase.isNullOrEmpty()
+    Column(Modifier.fillMaxSize()) {
+        TopTitle("Settings")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Section("Daily set") {
+                Card {
+                    StepRow("New set at") { Stepper(hourLabel(s.hour), { vm.setHour(s.hour - 1) }, { vm.setHour(s.hour + 1) }, "Earlier", "Later") }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+                    StepRow("Highlights a day") { Stepper("${s.count}", { vm.setCount(s.count - 1) }, { vm.setCount(s.count + 1) }, "Fewer", "More") }
                 }
             }
-            SectionLabel("Backup and data")
-            Panel {
-                RowItem(
-                    "Backup",
-                    when {
-                        s.driveConnected && s.driveWeekly -> "Google Drive, every week" + if (s.driveLastAt > 0) " · last ${whenText(s.driveLastAt)}" else ""
-                        s.driveConnected -> "Google Drive, when you tap"
-                        else -> "Not backed up yet"
-                    },
-                    onClick = { vm.go(Screen.Backup) },
-                )
-                Divider()
-                RowItem("Import files", "Markdown notes, Kindle clippings, the bot’s reviews.json", onClick = { vm.go(Screen.Import) })
-                Divider()
-                RowItem("Export as markdown", "Every book in the bot’s format, in one zip", onClick = { export.launch("purrlight-books.zip") })
-            }
-            SectionLabel("Appearance")
-            Panel {
-                Text("Theme", fontWeight = FontWeight.Medium)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, p.line2, RoundedCornerShape(12.dp))) {
-                    for ((key, label) in listOf("system" to "System", "light" to "Light", "dark" to "Dark")) {
-                        val on = s.theme == key
-                        Box(
-                            Modifier.weight(1f).height(44.dp).background(if (on) p.accentSoft else p.card)
-                                .clickable(role = Role.RadioButton) { vm.setTheme(key) }
-                                .semantics { selected = on },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(label, color = if (on) p.accentDark else p.ink, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) }
-                    }
-                }
-                Text("Colour", fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (c in AppColor.entries) {
-                        val on = s.color == c.key
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(c.seed)
-                                .clickable(role = Role.RadioButton) { vm.setColor(c.key) }
-                                .semantics { contentDescription = c.label; selected = on },
-                            contentAlignment = Alignment.Center,
-                        ) { if (on) Icon(Icons.Filled.Check, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White) }
+            Section("Reminder") {
+                Card(radius = 16) {
+                    SwitchRow(
+                        "Daily reminder",
+                        if (s.reminder) "Every day at ${hourLabel(s.hour)}, even offline. Tap it to open the highlight." else "Off. Your set still waits in the app.",
+                        s.reminder, last = true,
+                    ) { on ->
+                        if (on && Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setReminder(on)
                     }
                 }
             }
+            Section("Backup and data") {
+                Card {
+                    CardRow(
+                        "Google Drive backup",
+                        listOfNotNull(
+                            if (s.driveConnected && s.driveWeekly) "Every week" else if (s.driveConnected) "On demand" else "Not connected",
+                            if (s.driveLastAt > 0) "last: ${whenText(s.driveLastAt)}" else null,
+                            if (locks) "locked" else null,
+                        ).joinToString(" · "),
+                        onClick = { vm.go(Screen.Backup) },
+                    ) { Chevron() }
+                    CardRow("Import highlights", "Bot files, .md notes, Kindle clippings", onClick = { vm.go(Screen.Import) }) { Chevron() }
+                    CardRow("Export as Markdown", "One .md file per book, in the bot’s format", last = true) {
+                        Btn("Export", { export.launch("purrlight-books.zip") }, style = BtnStyle.ALT, fontSize = 13)
+                    }
+                }
+            }
+            Section("Appearance") {
+                Card(padding = PaddingValues(14.dp)) {
+                    Text("Theme", color = p.ink)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.line).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for ((key, label) in listOf("system" to "System", "light" to "Light", "dark" to "Dark")) {
+                            val on = s.theme == key
+                            Box(
+                                Modifier.weight(1f).height(40.dp)
+                                    .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(10.dp)) else Modifier)
+                                    .clip(RoundedCornerShape(10.dp)).background(if (on) p.card else Color.Transparent)
+                                    .selectable(selected = on, role = Role.RadioButton) { vm.setTheme(key) },
+                                contentAlignment = Alignment.Center,
+                            ) { Text(label, fontSize = 14.sp, color = p.ink, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium) }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("App colour", color = p.ink)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (c in AppColor.entries) {
+                            val on = s.color == c.key
+                            Box(
+                                Modifier.size(44.dp)
+                                    .border(if (on) 3.dp else 1.dp, if (on) p.ink else p.line2, CircleShape)
+                                    .padding(if (on) 3.dp else 1.dp)
+                                    .border(3.dp, p.card, CircleShape)
+                                    .clip(CircleShape).background(c.seed)
+                                    .selectable(selected = on, role = Role.RadioButton) { vm.setColor(c.key) }
+                                    .semantics { contentDescription = c.label },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Tiny("${AppColor.of(s.color).label}, the same six colours as Purrdo")
+                }
+            }
+            Small("Everything stays on this phone. Nothing leaves it unless you back up or export.", Modifier.fillMaxWidth(), align = TextAlign.Center)
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             }
-            Text(
+            Tiny(
                 "Purrlight $version · Made with ❤ by thangkieu",
-                color = p.sub, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                     .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://me.purrspective.uk"))) } }
-                    .padding(12.dp),
+                    .padding(4.dp),
+                align = TextAlign.Center,
             )
-            Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun StepRow(label: String, control: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), color = LocalPalette.current.ink)
+        control()
     }
 }
 
@@ -216,95 +256,120 @@ fun BackupScreen(vm: MainViewModel) {
     }
     val locks = s.lockBackups && !s.passphrase.isNullOrEmpty()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header("Backup", onBack = { vm.back() })
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel("Google Drive")
-            Panel {
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 14.dp, end = 20.dp, top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BackLink("Settings", { vm.back() })
+            Text("Google Drive backup", style = h2, modifier = Modifier.padding(start = 6.dp))
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Card(padding = PaddingValues(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(p.accentSoft), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_cloud), null, tint = p.accent, modifier = Modifier.size(22.dp))
+                    }
+                    Column {
+                        Text(if (s.driveConnected) (s.driveEmail ?: "Your Google account") else "Not connected", fontWeight = FontWeight.SemiBold, color = p.ink)
+                        Small("Last backup: ${whenText(maxOf(s.driveLastAt, s.lastBackupAt))}")
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 if (!s.driveConnected) {
-                    Text("Back up your highlights and notes to your own Google Drive. Purrlight only sees the files it makes, in a folder called Purrlight backups.", color = p.body2)
-                    Button(onClick = {
+                    Btn("Connect Google Drive", {
                         withDrive("Connecting…") { token ->
                             val problem = vm.driveConnect(token)
                             busy = null
                             vm.say(problem ?: "Connected. Your first backup is in Drive, and a new one saves each week.")
                         }
-                    }, enabled = busy == null) { Text("Connect Google Drive") }
+                    }, Modifier.fillMaxWidth(), enabled = busy == null)
                 } else {
-                    RowItem("Connected", s.driveEmail ?: "Google Drive")
-                    Text("Last Drive backup: ${whenText(s.driveLastAt)}", color = p.sub, style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            withDrive("Backing up…") { token ->
-                                val problem = vm.driveBackupNow(token)
-                                busy = null
-                                vm.say(problem ?: if (locks) "Backed up to Drive, locked." else "Backed up to Drive.")
-                            }
-                        }, enabled = busy == null) { Text("Back up now") }
-                        TextButton(onClick = { confirmDisconnect = true }, enabled = busy == null) { Text("Disconnect") }
-                    }
-                }
-                busy?.let { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Text(it, color = p.sub) } }
-            }
-
-            SectionLabel("Automatic backup")
-            Panel {
-                SwitchRow(
-                    "Back up to Drive every week",
-                    if (s.driveConnected) "When you open the app and a week has passed. You’ll see a note if it misses twice." else "Connect Google Drive first.",
-                    s.driveWeekly && s.driveConnected, enabled = s.driveConnected,
-                ) { vm.setDriveWeekly(it) }
-                Divider()
-                SwitchRow(
-                    "Weekly copy to a phone folder",
-                    if (s.weeklyFolder != null) "On. Keeps the last five copies there." else "Pick a folder, like Downloads, and Purrlight saves a copy there each week.",
-                    s.weeklyFolder != null,
-                ) { on -> if (on) pickFolder.launch(null) else scope.launch { vm.stopWeekly() } }
-            }
-
-            SectionLabel("Passphrase")
-            Panel {
-                SwitchRow(
-                    "Lock backups with a passphrase",
-                    if (locks) "On. You need it to restore. It’s kept only on this phone." else "Anyone who opens a backup file can read it.",
-                    locks,
-                ) { on -> if (on) { locked = null; askPass = true } else vm.setPassphrase(null) }
-                if (locks) Text("If you forget the passphrase, locked backups can’t be opened. Nobody can reset it.", color = p.sub, style = MaterialTheme.typography.bodySmall)
-            }
-
-            SectionLabel("Restore")
-            Panel {
-                Text("Restoring replaces everything on this phone. Purrlight keeps a safety copy of what you have now, so you can undo it.", color = p.body2)
-                if (s.driveConnected) {
-                    OutlinedButton(onClick = {
-                        withDrive("Looking in Drive…") { token ->
-                            vm.driveList(token).onSuccess { files = it }.onFailure { vm.say(it.message ?: "Purrlight couldn’t reach Google Drive.") }
+                    Btn("Back up now", {
+                        withDrive("Backing up…") { token ->
+                            val problem = vm.driveBackupNow(token)
                             busy = null
+                            vm.say(problem ?: if (locks) "Backed up to Drive, locked." else "Backed up to Drive.")
                         }
-                    }, enabled = busy == null) { Text("Show Drive backups") }
-                    files?.let { list ->
-                        if (list.isEmpty()) Text("No backups in Drive yet.", color = p.sub)
-                        for (f in list) {
-                            RowItem(
-                                whenText(f.createdAt),
-                                listOfNotNull(f.highlights?.let { "$it ${plural(it, "highlight")}" }, f.books?.let { "$it ${plural(it, "book")}" }).joinToString(", ").ifEmpty { f.name },
-                                onClick = {
-                                    withDrive("Opening backup…") { token -> handle(vm.driveOpen(token, f.id)); busy = null }
-                                },
-                            ) { if (f.locked) Icon(Icons.Filled.Lock, contentDescription = "Locked") }
+                    }, Modifier.fillMaxWidth(), enabled = busy == null)
+                }
+                busy?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.accentSoft)) {
+                        Box(Modifier.fillMaxWidth(.6f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.accent))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Tiny(it)
+                }
+                Spacer(Modifier.height(12.dp))
+                Tiny("Saved to a “Purrlight backups” folder. The app can only see the files it makes there, nothing else in your Drive. It goes straight from the phone to Google. Keeps the last 5. Connecting turns on the weekly backup, as in Purrdo.")
+                if (s.driveConnected) Box(Modifier.padding(top = 4.dp)) { BackLink("Disconnect", { confirmDisconnect = true }, chevron = false) }
+            }
+
+            Section("Automatic backup") {
+                Card {
+                    SwitchRow(
+                        "Back up to Drive every week",
+                        when {
+                            !s.driveConnected -> "Connect Google Drive first."
+                            s.driveWeekly -> "When you open Purrlight and a week has passed since the last one. If it doesn’t go through twice, you’ll see a note."
+                            else -> "Off. You back up when you tap Back up now."
+                        },
+                        s.driveWeekly && s.driveConnected, enabled = s.driveConnected,
+                    ) { vm.setDriveWeekly(it) }
+                    SwitchRow(
+                        "Weekly copy to a phone folder",
+                        if (s.weeklyFolder != null) "On. Keeps the last five copies there. Works with no Google account." else "Off. Pick a folder to keep a copy on the phone too.",
+                        s.weeklyFolder != null, last = true,
+                    ) { on -> if (on) pickFolder.launch(null) else scope.launch { vm.stopWeekly() } }
+                }
+                Tiny("The same weekly backup as Purrdo." + if (locks) " Both copies are locked with your passphrase, which stays saved on this phone." else "")
+            }
+
+            Section("Privacy") {
+                Card(radius = 14) {
+                    SwitchRow(
+                        "Lock backups with a passphrase",
+                        if (locks) "On. If you forget the passphrase, a backup can’t be opened." else "Off. Anyone with access to your Drive could read the file.",
+                        locks, last = true,
+                    ) { on -> if (on) { locked = null; askPass = true } else vm.setPassphrase(null) }
+                }
+                if (locks) BackLink("Change passphrase", { locked = null; askPass = true }, chevron = false)
+            }
+
+            Section("Restore") {
+                Card {
+                    val list = files
+                    if (list == null) {
+                        CardRow("Backups in your Drive", if (s.driveConnected) "Tap Show to list them." else "Connect Google Drive to see them.", last = false) {
+                            if (s.driveConnected) Btn("Show", {
+                                withDrive("Looking in Drive…") { token ->
+                                    vm.driveList(token).onSuccess { files = it }.onFailure { vm.say(it.message ?: "Purrlight couldn’t reach Google Drive.") }
+                                    busy = null
+                                }
+                            }, style = BtnStyle.PLAIN, fontSize = 13, enabled = busy == null)
+                        }
+                    } else if (list.isEmpty()) {
+                        CardRow("No backups yet.")
+                    } else for (f in list) {
+                        CardRow(
+                            whenText(f.createdAt),
+                            listOfNotNull(f.highlights?.let { count(it, "highlight") }, f.books?.let { count(it, "book") }, if (f.locked) "locked" else null).joinToString(" · ").ifEmpty { f.name },
+                        ) {
+                            Btn("Restore", { withDrive("Opening backup…") { token -> handle(vm.driveOpen(token, f.id)); busy = null } }, style = BtnStyle.PLAIN, fontSize = 13, enabled = busy == null)
+                        }
+                    }
+                    CardRow("From a file on this phone", "A Purrlight backup you saved before") {
+                        Btn("Open", { openFile.launch(arrayOf("application/json", "*/*")) }, style = BtnStyle.PLAIN, fontSize = 13)
+                    }
+                    CardRow("Save a copy to a file", "Pick where it goes", last = safety == null) {
+                        Btn("Save", { saveFile.launch(com.thangkieu.purrlight.core.BackupFormat.fileName(System.currentTimeMillis())) }, style = BtnStyle.PLAIN, fontSize = 13)
+                    }
+                    safety?.let { d ->
+                        CardRow("Undo the last restore", "Puts back the ${count(d.highlightCount, "highlight")} you had before.", last = true) {
+                            Btn("Undo", { pending = Pending(d, true) }, style = BtnStyle.PLAIN, fontSize = 13)
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { openFile.launch(arrayOf("application/json", "*/*")) }) { Text("Restore from a file") }
-                    TextButton(onClick = { saveFile.launch(com.thangkieu.purrlight.core.BackupFormat.fileName(System.currentTimeMillis())) }) { Text("Save to a file") }
-                }
-                safety?.let { d ->
-                    Divider()
-                    RowItem("Undo the last restore", "Puts back the ${d.highlightCount} ${plural(d.highlightCount, "highlight")} you had before.", onClick = { pending = Pending(d, true) })
-                }
+                Tiny("Restoring replaces what’s on this phone, after you confirm. Purrlight keeps a safety copy so you can undo it.")
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
 
@@ -369,26 +434,43 @@ fun ImportScreen(vm: MainViewModel, first: Boolean) {
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { handle(vm.readFile(uri)) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (first) Spacer(Modifier.height(24.dp)) else Header("Import files", onBack = { vm.back() })
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Cat(if (first) 190.dp else 140.dp, if (result != null) Mood.HAPPY else Mood.IDLE, bob = first)
-            Text(if (first) "Welcome to Purrlight" else "Bring your highlights", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(
-                "Pick your notes in markdown (.md, the bot’s and Readwise’s format), Kindle’s My Clippings.txt, and the bot’s reviews.json if you want each highlight’s schedule to carry over. You can pick several at once.",
-                color = p.body2, textAlign = TextAlign.Center,
-            )
-            Button(onClick = { pick.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(if (busy) "Importing…" else "Choose files") }
-            result?.let { r ->
-                Panel { Text(r) }
-                if (first) Button(onClick = { vm.tab(Screen.Review) }, modifier = Modifier.fillMaxWidth()) { Text("Start reviewing") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = if (first) 40.dp else 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (first) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppIcon(48.dp)
+                Text("Purrlight", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = p.ink)
             }
-            if (first) {
-                OutlinedButton(onClick = { vm.addSamples() }, modifier = Modifier.fillMaxWidth()) { Text("Try it with a few sample highlights") }
-                OutlinedButton(onClick = { openBackup.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore a Purrlight backup") }
-                TextButton(onClick = { vm.startEmpty() }) { Text("Start with an empty library") }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Cat(200.dp, if (result != null) Mood.HAPPY else Mood.IDLE, bob = true) }
+        } else {
+            BackLink("Settings", { vm.back() })
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Bring in your highlights", style = h2, color = p.ink)
+            Text("Everything stays on this phone. Pick as many files as you like, in one go.", color = p.body2)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((t, d) in listOf(
+                "From your bot" to "The books folder and reviews.json, downloaded from your Cloudflare bucket. Keeps each highlight’s schedule and favourites.",
+                "Markdown notes" to "Readwise exports or any .md in the same format.",
+                "Kindle clippings" to "My Clippings.txt from the Kindle’s documents folder.",
+            )) Card(padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.ink)
+                Small(d)
             }
-            Spacer(Modifier.height(24.dp))
+        }
+        Btn(if (busy) "Importing…" else "Choose files", { pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !busy)
+        result?.let { r ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.accentSoft).padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Text("Found in your files", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = p.accentDark)
+                Text(r, color = p.ink)
+            }
+        }
+        if (first) {
+            Btn("Start with the sample highlights", { vm.addSamples() }, Modifier.fillMaxWidth(), BtnStyle.PLAIN)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                BackLink("Restore a backup", { openBackup.launch(arrayOf("application/json", "*/*")) }, chevron = false)
+                BackLink("Start empty", { vm.startEmpty() }, chevron = false)
+            }
         }
     }
     locked?.let { text ->
@@ -401,5 +483,14 @@ fun ImportScreen(vm: MainViewModel, first: Boolean) {
             onYes = { scope.launch { vm.say(if (vm.restore(d, false)) "Restored ${d.highlightCount} ${plural(d.highlightCount, "highlight")}." else "Purrlight couldn’t restore that backup.") } },
             onDismiss = { pending = null },
         )
+    }
+}
+
+/** Purrlight's app icon: the cat asleep on its books, on the app's colour. */
+@Composable
+fun AppIcon(size: androidx.compose.ui.unit.Dp) {
+    val p = LocalPalette.current
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .25f)).background(p.accent), contentAlignment = Alignment.Center) {
+        Cat(size * .78f, Mood.SLEEP)
     }
 }
