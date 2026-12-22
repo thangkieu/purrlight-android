@@ -220,9 +220,9 @@ fun RoundButton(icon: Int, description: String, onClick: () -> Unit, filled: Boo
 @Composable
 fun Stepper(value: String, onMinus: () -> Unit, onPlus: () -> Unit, less: String, more: String) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         StepButton("−", less, onMinus)
-        Text(value, modifier = Modifier.widthIn(min = 60.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.ink)
+        Text(value, modifier = Modifier.widthIn(min = 52.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.ink)
         StepButton("+", more, onPlus)
     }
 }

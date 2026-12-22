@@ -23,6 +23,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -200,35 +202,39 @@ fun ReviewScreen(vm: MainViewModel) {
             cur == null -> Done(set.size, streak, Streak.week(s.doneDays, setDay), setDay, s.hour, s.reminder, party,
                 onAgain = { party = false; mood = Mood.IDLE; say = null; vm.again() })
             else -> Column(Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                AnimatedContent(
-                    targetState = cur,
-                    contentKey = { it.id },
-                    transitionSpec = {
-                        val dir = if (lastGrade == Grade.AGAIN) -1 else 1
-                        (fadeIn(tween(280)) + slideInVertically(tween(280)) { it / 40 }) togetherWith
-                            (fadeOut(tween(260)) + slideOutHorizontally(tween(280)) { dir * it * 6 / 5 })
-                    },
-                    modifier = Modifier.weight(1f),
-                    label = "card",
-                ) { h ->
-                    Box(Modifier.fillMaxSize()) {
-                        HighlightCard(h, books.firstOrNull { it.id == h.bookId }?.let { it.title to it.author }, onFav = { vm.setFav(h.id, !h.fav) })
-                        val st = stamp
-                        if (st != null && h.id == cur.id) {
-                            val shown = remember(st) { MutableTransitionState(false).apply { targetState = true } }
-                            androidx.compose.animation.AnimatedVisibility(
-                                visibleState = shown,
-                                enter = scaleIn(tween(180), initialScale = 1.8f) + fadeIn(tween(180)),
-                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 18.dp),
-                            ) {
-                                Text(
-                                    when (st) { Grade.AGAIN -> "Again"; Grade.GOOD -> "Good!"; Grade.EASY -> "Easy!" },
-                                    modifier = Modifier.graphicsLayer { rotationZ = -12f }
-                                        .background(p.card, RoundedCornerShape(12.dp))
-                                        .border(3.dp, p.accent, RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    color = p.accent, fontWeight = FontWeight.Bold, fontSize = 16.sp, fontFamily = Display,
-                                )
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val minH = maxHeight
+                    AnimatedContent(
+                        targetState = cur,
+                        contentKey = { it.id },
+                        transitionSpec = {
+                            val dir = if (lastGrade == Grade.AGAIN) -1 else 1
+                            (fadeIn(tween(280)) + slideInVertically(tween(280)) { it / 40 }) togetherWith
+                                (fadeOut(tween(260)) + slideOutHorizontally(tween(280)) { dir * it * 6 / 5 })
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        label = "card",
+                    ) { h ->
+                        // The card fills the space; a long highlight makes it taller and the page scrolls.
+                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            HighlightCard(h, books.firstOrNull { it.id == h.bookId }?.let { it.title to it.author }, Modifier.heightIn(min = minH), onFav = { vm.setFav(h.id, !h.fav) })
+                            val st = stamp
+                            if (st != null && h.id == cur.id) {
+                                val shown = remember(st) { MutableTransitionState(false).apply { targetState = true } }
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visibleState = shown,
+                                    enter = scaleIn(tween(180), initialScale = 1.8f) + fadeIn(tween(180)),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 18.dp),
+                                ) {
+                                    Text(
+                                        when (st) { Grade.AGAIN -> "Again"; Grade.GOOD -> "Good!"; Grade.EASY -> "Easy!" },
+                                        modifier = Modifier.graphicsLayer { rotationZ = -12f }
+                                            .background(p.card, RoundedCornerShape(12.dp))
+                                            .border(3.dp, p.accent, RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        color = p.accent, fontWeight = FontWeight.Bold, fontSize = 16.sp, fontFamily = Display,
+                                    )
+                                }
                             }
                         }
                     }
@@ -270,14 +276,14 @@ fun HighlightedQuote(text: String, fontSize: Int = 22, color: androidx.compose.u
 }
 
 @Composable
-private fun HighlightCard(h: HighlightEntity, book: Pair<String, String>?, onFav: () -> Unit) {
+private fun HighlightCard(h: HighlightEntity, book: Pair<String, String>?, modifier: Modifier, onFav: () -> Unit) {
     val p = LocalPalette.current
     Column(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(p.card).border(1.dp, p.line, RoundedCornerShape(20.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.card).border(1.dp, p.line, RoundedCornerShape(20.dp))
             .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(book?.first ?: "", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.ink)

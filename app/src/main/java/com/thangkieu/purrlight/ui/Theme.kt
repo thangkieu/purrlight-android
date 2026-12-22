@@ -93,13 +93,14 @@ fun palette(seed: Color, dark: Boolean): Palette = if (!dark) Palette(
 val LocalPalette = staticCompositionLocalOf { palette(AppColor.CLAY.seed, false) }
 
 val Inter = FontFamily(
-    Font(R.font.inter, FontWeight.Normal), Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold), Font(R.font.inter, FontWeight.Bold),
+    Font(R.font.inter_regular, FontWeight.Normal), Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold), Font(R.font.inter_bold, FontWeight.Bold),
 )
 val Display = FontFamily(
-    Font(R.font.space_grotesk, FontWeight.Medium), Font(R.font.space_grotesk, FontWeight.SemiBold), Font(R.font.space_grotesk, FontWeight.Bold),
+    Font(R.font.space_grotesk_medium, FontWeight.Medium), Font(R.font.space_grotesk_semibold, FontWeight.SemiBold),
+    Font(R.font.space_grotesk_bold, FontWeight.Bold),
 )
-val QuoteFont = FontFamily(Font(R.font.source_serif, FontWeight.Normal), Font(R.font.source_serif, FontWeight.Medium))
+val QuoteFont = FontFamily(Font(R.font.source_serif_regular, FontWeight.Normal), Font(R.font.source_serif_medium, FontWeight.Medium))
 
 @Composable
 fun isDark(theme: String): Boolean = when (theme) {

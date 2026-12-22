@@ -189,8 +189,8 @@ fun SettingsScreen(vm: MainViewModel) {
 
 @Composable
 private fun StepRow(label: String, control: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), color = LocalPalette.current.ink)
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f).padding(end = 8.dp), color = LocalPalette.current.ink, maxLines = 2)
         control()
     }
 }
