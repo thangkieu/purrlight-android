@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -189,7 +190,14 @@ fun ReviewScreen(vm: MainViewModel) {
                     for (h in set) {
                         val done = isRated(h, setDay)
                         val now = cur?.id == h.id
-                        Paw(true, when { done -> p.accent; now -> p.accent.copy(alpha = .4f); else -> p.line2 })
+                        if (now) {
+                            // The one you're on: full colour on a soft round badge, a size up from the rest.
+                            Box(Modifier.size(32.dp).clip(CircleShape).background(p.accentSoft).border(1.5.dp, p.accent, CircleShape), contentAlignment = Alignment.Center) {
+                                Paw(true, p.accent, size = 22.dp)
+                            }
+                        } else {
+                            Paw(true, if (done) p.accent else p.line2)
+                        }
                     }
                     Spacer(Modifier.size(6.dp))
                     Small("${set.size - left.size} of ${set.size}")
