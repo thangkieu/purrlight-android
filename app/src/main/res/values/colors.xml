@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview colours: the default Clay palette, as the widgets draw it. -->
+<resources>
+    <color name="w_bg">#F6EEEA</color>
+    <color name="w_ink">#17191C</color>
+    <color name="w_sub">#5B6066</color>
+    <color name="w_accent">#A4502A</color>
+    <color name="w_accent_dark">#5A2C17</color>
+    <color name="w_on_accent">#FFFFFF</color>
+    <color name="w_on_accent_sub">#EDDCD4</color>
+    <color name="w_mark">#FCE7A8</color>
+</resources>
