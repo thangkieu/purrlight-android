@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
@@ -228,7 +229,8 @@ fun BookScreen(vm: MainViewModel, id: Long) {
             )
         }
         if (hs.isNotEmpty()) item(key = "filters") {
-            FlowRow(Modifier.rise(3), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One line that scrolls sideways on narrow phones, instead of wrapping.
+            Row(Modifier.rise(3).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(BookFilter.ALL.label, filter == BookFilter.ALL) { filter = BookFilter.ALL }
                 Pill(BookFilter.NOTES.label, filter == BookFilter.NOTES, nNotes) { filter = BookFilter.NOTES }
                 Pill(BookFilter.FAV.label, filter == BookFilter.FAV, nFav) { filter = BookFilter.FAV }
