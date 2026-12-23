@@ -170,31 +170,6 @@ jobs:
             shot-*.png
             screen.png
 
-  release:
-    # Keeps the rolling "latest" release on the newest test build from main. purrspective.uk still downloads
-    # from it, so remove this job only after the site uses the version tags.
-    needs: smoke
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: purrlight-apk
-      - name: Publish latest APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          mv app-debug.apk purrlight.apk
-          gh release delete latest --yes --cleanup-tag || true
-          # A test build, so it's a pre-release. Until the first version is out it stays a normal release,
-          # because it's the only one GitHub can offer as the newest.
-          kind=()
-          if gh release list --exclude-pre-releases --exclude-drafts --json tagName --jq '.[].tagName' | grep -q '^v'; then kind=(--prerelease); fi
-          gh release create latest purrlight.apk "${kind[@]}" --title "Purrlight (build ${{ github.run_number }})" \
-            --notes "Newest test build from main. Download purrlight.apk on your phone and open it to install or update." \
-            --target "${{ github.sha }}"
-
   versioned-release:
     # A version tag gets its own release with the signed release APK, always named purrlight.apk.
     # v1.4.0 is a normal release; anything with a dash, like v1.4.0-beta.1, is a pre-release.
