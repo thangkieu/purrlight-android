@@ -23,7 +23,7 @@ Drive backups need Purrlight's Android client in Google Cloud. Use the same proj
 1. Open [Google Cloud console > Credentials](https://console.cloud.google.com/apis/credentials) in that project.
 2. **Create credentials > OAuth client ID**, type **Android**.
 3. Package name: `com.thangkieu.purrlight`
-4. SHA-1 of the signing key: `52:24:C7:EC:EC:6E:6C:B0:92:28:FD:99:F9:03:BE:87:05:F4:89:DE`
+4. SHA-1 of the signing key: `D1:76:66:00:A2:B0:4D:A8:B4:36:FC:9D:A2:80:54:83:FA:1D:37:1D`
 5. Create. There's nothing to copy into the app.
 
 The Drive API and the `drive.file` scope are already set up in that project for Purrdo. If the consent screen is in Testing, your Google account must be on its test users list. Until this is done, Connect Google Drive says "Google Drive isn't set up for Purrlight yet (Google's code 10)". Phone folder backups work without it.

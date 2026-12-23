@@ -14,7 +14,7 @@ permissions:
 
 env:
   # SHA-256 of Purrlight's signing certificate. Not secret: it's inside every published APK.
-  SIGNING_CERT: 411e9e8ac698eb2a8c674155284a7b0c57d90ceefb2c801b31620e97ef740678
+  SIGNING_CERT: 8f3e1df3b22dc54ce2fc3f341fcb50d5eb2636117ef79d8d3d6228f54b5280c3
 
 jobs:
   build:
