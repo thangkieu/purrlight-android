@@ -54,7 +54,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1.5rem; padding-block: 1.25rem; }
 .brand { display: flex; align-items: center; gap: 0.65rem; color: var(--ink); font: 700 1.25rem/1 "Space Grotesk", system-ui, sans-serif; text-decoration: none; }
-.brand img { border-radius: 9px; }
 .nav nav { display: flex; gap: 1.5rem; }
 .nav nav a { color: var(--ink); text-decoration: none; padding-block: 0.65rem; }
 .nav nav a:hover { text-decoration: underline; }
