@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en-SG">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy policy | Purrlight</title>
+    <meta name="description" content="What Purrlight stores on your phone, how it uses Google Drive, and how to delete your data.">
+    <meta name="theme-color" content="#F0EDF5" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1E1C28" media="(prefers-color-scheme: dark)">
+    <link rel="canonical" href="https://purrlight.purrspective.uk/privacy">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Privacy policy | Purrlight">
+    <meta property="og:description" content="What Purrlight stores on your phone, how it uses Google Drive, and how to delete your data.">
+    <meta property="og:url" content="https://purrlight.purrspective.uk/privacy">
+    <meta property="og:image" content="https://purrlight.purrspective.uk/assets/icon.png">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav wrap">
+      <a class="brand" href="/"><img src="/assets/icon.png" alt="" width="36" height="36">Purrlight</a>
+      <nav aria-label="Main">
+        <a href="/#library">Library</a>
+        <a href="/#drive">Drive backup</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </header>
+
+    <main id="main" class="legal wrap">
+      <h1>Privacy policy</h1>
+      <p class="date">Purrlight for Android. Last updated 23 December 2026.</p>
+      <p>Purrlight is a book highlights app made by Thang Kieu (Jay), an individual developer in Singapore. This policy explains what the app stores, what can leave your phone, and the choices you have.</p>
+      <p>In short, your highlights stay on your phone unless they are backed up, exported or shared by you or your phone. Purrlight has no account, no ads and no analytics, and I never receive your data.</p>
+
+      <h2>What Purrlight stores on your phone</h2>
+      <ul>
+        <li>Your highlights and notes, with their book titles, authors and locations in the book.</li>
+        <li>How you rated each highlight, when it’s due next, and which ones are favourites.</li>
+        <li>Your settings, such as the reminder hour, highlights a day, theme and the days you finished a set.</li>
+        <li>If you connect Google Drive, the email address of that Google account and the time of the last backup.</li>
+        <li>If you lock your backups, the passphrase you chose.</li>
+        <li>A safety copy of your library from just before your last restore, so you can undo it.</li>
+      </ul>
+      <p>All of this is in the app’s private storage. Text only gets into Purrlight when you type it, import a file or share it from another app.</p>
+
+      <h2>Permissions</h2>
+      <ul>
+        <li><strong>Notifications and alarms</strong> are for the daily reminder. Your phone makes the reminder itself.</li>
+        <li><strong>Run at startup</strong> sets the reminder again after your phone restarts.</li>
+        <li><strong>Internet</strong> is only used for Google Drive backup.</li>
+      </ul>
+
+      <h2 id="google-drive">Google Drive and your Google data</h2>
+      <p>Drive backup is off until you tap Connect Google Drive and agree on Google’s own screen. Purrlight asks for one permission, <code>drive.file</code>. It lets the app see and change only the files and folders that it creates. It can’t see anything else in your Drive.</p>
+
+      <h3>What Purrlight accesses and why</h3>
+      <ul>
+        <li><strong>The “Purrlight backups” folder.</strong> The app creates it to keep your backups together.</li>
+        <li><strong>Backup files in that folder.</strong> The app saves them, lists them, and reads one when you choose to restore it. It keeps the last five and permanently deletes older ones. Connecting turns on a weekly backup, which runs when you open the app. You can turn that off and back up only when you tap Back up now.</li>
+        <li><strong>Your Google account’s email address.</strong> The app shows it in Settings so you know which account is connected.</li>
+      </ul>
+
+      <h3>What’s in a backup</h3>
+      <p>A backup holds your highlights, notes, books, ratings and review schedule. It doesn’t include your settings or your passphrase. Purrlight also labels each file with the number of highlights and books in it, and whether it’s locked.</p>
+      <p>If you set a passphrase, the contents are encrypted on your phone before they’re uploaded. The date and the labels are not. Without a passphrase, anyone who can open your Drive could read the file.</p>
+
+      <h3>Where your Google data is stored and who gets it</h3>
+      <p>Backups go straight from your phone to your Google Drive over an encrypted connection. Your email address stays on your phone. Google gives the app a short-lived access token, which is used only for the actions above. I have no server, so I never receive, see or store your Google data.</p>
+      <p>Purrlight doesn’t sell your Google data, share it with anyone, use it for ads, or use it to train AI models.</p>
+      <p>Purrlight’s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+      <h3>Disconnecting and deleting</h3>
+      <p>Tap Disconnect on the Google Drive backup screen to stop backups. The app then forgets your email address and asks Google to end its access. You can also remove access yourself in <a href="https://myaccount.google.com/connections">your Google Account</a>.</p>
+      <p>Disconnecting leaves the backups in your Drive. To delete them, delete the “Purrlight backups” folder in Google Drive.</p>
+
+      <h2>Other ways your data can leave your phone</h2>
+      <ul>
+        <li><strong>Files you save.</strong> You can save a backup, keep a weekly copy in a phone folder, or export your books as markdown. If that folder syncs to a cloud service, the files go there too. Markdown exports are never encrypted.</li>
+        <li><strong>Android’s own backup.</strong> If backup is on in your phone’s settings, Android may include your highlights in your device backup to your Google account, or copy them when you move to a new phone. Google runs this, and you control it in your phone’s settings. Purrlight leaves its settings and your passphrase out of it.</li>
+      </ul>
+
+      <h2>How long data is kept</h2>
+      <p>Data on your phone stays until you delete it, clear the app’s storage or uninstall Purrlight. Backups and exports stay wherever you saved them until you delete them, apart from the older backups that Purrlight removes to keep the last five.</p>
+      <p>Because I don’t hold any of your app data, I can’t look it up, recover it or delete it for you.</p>
+
+      <h2>This website</h2>
+      <p>This site has no cookies, ads or analytics of its own. It’s hosted on Cloudflare, which processes technical details such as your IP address to deliver and protect the site, under <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
+
+      <h2>Children</h2>
+      <p>Purrlight isn’t directed at children under 13, and I don’t knowingly collect information from them.</p>
+
+      <h2>Changes to this policy</h2>
+      <p>If Purrlight starts handling data differently, I’ll update this page first and change the date at the top. If the change affects how it uses your Google data, the app will ask for your agreement before using it in the new way.</p>
+
+      <h2>Contact</h2>
+      <p>For questions about privacy, reach me through <a href="https://me.purrspective.uk/">me.purrspective.uk</a>. If you write to me, I’ll use what you send only to reply to you.</p>
+    </main>
+    <footer class="foot wrap">
+      <p>Purrlight is made in Singapore by <a href="https://me.purrspective.uk/">Thang Kieu (Jay)</a>.</p>
+      <nav aria-label="Legal"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></nav>
+    </footer>
+  </body>
+</html>
