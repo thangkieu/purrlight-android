@@ -28,6 +28,10 @@ Drive backups need Purrlight's Android client in Google Cloud. Use the same proj
 
 The Drive API and the `drive.file` scope are already set up in that project for Purrdo. If the consent screen is in Testing, your Google account must be on its test users list. Until this is done, Connect Google Drive says "Google Drive isn't set up for Purrlight yet (Google's code 10)". Phone folder backups work without it.
 
+## Website
+
+The homepage, privacy policy and terms of use are in [`website/`](website/README.md), for `purrlight.purrspective.uk`. If the app starts storing or sending something new, update the privacy policy first.
+
 ## Build
 
 GitHub Actions builds every push to `main`: unit tests, the APK, device tests and a 600-tap check on an Android emulator, then replaces the `latest` release with the new `purrlight.apk`. A `v*` tag also gets its own release.
