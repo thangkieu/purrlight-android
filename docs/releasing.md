@@ -8,6 +8,8 @@ git tag v1.4.0
 git push origin v1.4.0
 ```
 
+Or [create a release](https://github.com/thangkieu/purrlight-android/releases/new) on GitHub's website with a new tag on `main`. The APK is attached to it once the build finishes.
+
 GitHub Actions tests that commit, builds a signed release APK, checks the signature, installs it on an emulator, then publishes it on the [Releases page](../../../releases). It takes about 10 minutes.
 
 | | Format | Example |
@@ -20,7 +22,7 @@ GitHub Actions tests that commit, builds a signed release APK, checks the signat
 - Start at `v1.1.0`. Builds before this were named 1.0.1, 1.0.2 and so on.
 - For your own release notes, add `.github/release-notes/v1.4.0.md` before tagging.
 - Never move or reuse a version tag. Publish a new one instead.
-- The rolling `latest` tag still holds the newest test build from `main`, because purrspective.uk downloads from it. Once the site uses the version tags, delete the `release` job in `build.yml` and the `latest` release.
+- To try a build from `main` without publishing it, download `purrlight-release-apk` from its run on the [Actions page](../../../actions).
 
 ## The signing key
 

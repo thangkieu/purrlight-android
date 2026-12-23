@@ -4,7 +4,7 @@ A small offline Android app for your book highlights: a few each day to read and
 
 ## Install
 
-Open the [latest release](../../releases/tag/latest) on your phone, download `purrlight.apk` and open it. Android asks once to allow installs from your browser. New builds install over the old one and keep your highlights.
+Open the [newest release](../../releases/latest) on your phone, download `purrlight.apk` and open it. Android asks once to allow installs from your browser. New versions install over the old one and keep your highlights. Coming from a version before 1.1.0 takes [one reinstall](../../releases/tag/v1.1.0).
 
 ## What it does
 
@@ -34,7 +34,7 @@ The homepage, privacy policy and terms of use are in [`website/`](website/README
 
 ## Build
 
-GitHub Actions builds every push to `main`: unit tests, the APK, device tests and a 600-tap check on an Android emulator, then replaces the `latest` release with the new `purrlight.apk`. A version tag like `v1.4.0` publishes a signed release: see [releasing](docs/releasing.md).
+GitHub Actions builds every push to `main`: unit tests, the APK, device tests and a 600-tap check on an Android emulator. A version tag like `v1.4.0` publishes a signed release: see [releasing](docs/releasing.md).
 
 Locally: `./gradlew testDebugUnitTest assembleDebug` with JDK 17 and the Android SDK.
 
