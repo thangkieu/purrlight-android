@@ -3,6 +3,8 @@
   "name": "purrlight-site",
   "compatibility_date": "2026-12-16",
   "assets": { "directory": "./public", "not_found_handling": "404-page" },
+  // Cloudflare's pull request builds run `wrangler preview`, which needs this block even when it's empty.
+  "previews": {},
   // Deploying adds this address to the Worker, with its DNS record and certificate.
   "routes": [{ "pattern": "purrlight.purrspective.uk", "custom_domain": true }]
 }
