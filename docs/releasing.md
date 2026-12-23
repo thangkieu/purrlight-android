@@ -22,23 +22,12 @@ GitHub Actions tests that commit, builds a signed release APK, checks the signat
 - Never move or reuse a version tag. Publish a new one instead.
 - The rolling `latest` tag still holds the newest test build from `main`, because purrspective.uk downloads from it. Once the site uses the version tags, delete the `release` job in `build.yml` and the `latest` release.
 
-## Signing secrets (one time)
+## The signing key
 
-The key is the one Purrlight has always used, so updates keep people's highlights and Google Drive backups keep working. It lives in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_KEYSTORE_PASSWORD`.
+The key lives in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGNING_KEYSTORE_PASSWORD`. It was made on thangkieu's Mac in December 2026 and has never been in this repo. The build refuses to publish anything whose certificate doesn't match `SIGNING_CERT` in `build.yml`.
 
-With the [GitHub CLI](https://cli.github.com) signed in, paste this in a terminal. It copies both from the last commit that had them and prints neither.
+- **Don't lose it.** GitHub can't show a secret again. Without the key, nobody can update without uninstalling first, which deletes their highlights. Keep `purrlight.keystore` and its password in a password manager.
+- **Don't change it.** Android only installs an update signed with the same key, and Google Drive backups check its SHA-1 (see the README).
+- **The older key in this repo's history is retired.** It signed the builds before `v1.1.0`, so moving from one of those to `v1.1.0` or later takes one uninstall and reinstall.
 
-```
-repo=thangkieu/purrlight-android; old=8219cad
-gh api "repos/$repo/contents/keystore/purrlight.keystore?ref=$old" --jq .content | tr -d '\n' \
-  | gh secret set SIGNING_KEYSTORE_BASE64 -R "$repo"
-gh api "repos/$repo/contents/app/build.gradle.kts?ref=$old" -H "Accept: application/vnd.github.raw" \
-  | sed -n 's/.*storePassword = "\(.*\)".*/\1/p' | tr -d '\n' \
-  | gh secret set SIGNING_KEYSTORE_PASSWORD -R "$repo"
-```
-
-## About the key
-
-- **Don't lose it.** GitHub can't show a secret again. Without the key, nobody can update without uninstalling first, which deletes their highlights. Keep a copy in your password manager.
-- **It's still in the old commits.** Don't make this repo public or share access to it without changing the key first.
-- **Changing it affects Google Drive.** Drive backups check the key's SHA-1, so a new key needs its own Android client in Google Cloud.
+To add the secrets again from the backup, open [New secret](https://github.com/thangkieu/purrlight-android/settings/secrets/actions/new). On a Mac, `base64 -i purrlight.keystore | tr -d '\n' | pbcopy` copies the first value without showing it.
