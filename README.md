@@ -18,15 +18,15 @@ Open the [latest release](../../releases/tag/latest) on your phone, download `pu
 
 ## Google Drive setup (one time)
 
-Drive backups need Purrlight's Android client in Google Cloud. Use the same project as Purrdo:
+Drive backups need Purrlight's Android client in Google Cloud. Purrlight has its own project, separate from Purrdo's:
 
 1. Open [Google Cloud console > Credentials](https://console.cloud.google.com/apis/credentials) in that project.
 2. **Create credentials > OAuth client ID**, type **Android**.
 3. Package name: `com.thangkieu.purrlight`
-4. SHA-1: `52:24:C7:EC:EC:6E:6C:B0:92:28:FD:99:F9:03:BE:87:05:F4:89:DE`
+4. SHA-1 of the signing key: `D1:76:66:00:A2:B0:4D:A8:B4:36:FC:9D:A2:80:54:83:FA:1D:37:1D`
 5. Create. There's nothing to copy into the app.
 
-The Drive API and the `drive.file` scope are already set up in that project for Purrdo. If the consent screen is in Testing, your Google account must be on its test users list. Until this is done, Connect Google Drive says "Google Drive isn't set up for Purrlight yet (Google's code 10)". Phone folder backups work without it.
+The project also needs the Google Drive API turned on and the `drive.file` scope on its consent screen. If the consent screen is in Testing, your Google account must be on its test users list. Until this is done, Connect Google Drive says "Google Drive isn't set up for Purrlight yet (Google's code 10)". Phone folder backups work without it.
 
 ## Website
 
@@ -34,8 +34,8 @@ The homepage, privacy policy and terms of use are in [`website/`](website/README
 
 ## Build
 
-GitHub Actions builds every push to `main`: unit tests, the APK, device tests and a 600-tap check on an Android emulator, then replaces the `latest` release with the new `purrlight.apk`. A `v*` tag also gets its own release.
+GitHub Actions builds every push to `main`: unit tests, the APK, device tests and a 600-tap check on an Android emulator, then replaces the `latest` release with the new `purrlight.apk`. A version tag like `v1.4.0` publishes a signed release: see [releasing](docs/releasing.md).
 
 Locally: `./gradlew testDebugUnitTest assembleDebug` with JDK 17 and the Android SDK.
 
-The signing key in `keystore/` is shared on purpose so each build installs over the last one, and its SHA-1 is what Google Cloud needs. It isn't meant for the Play Store.
+Published builds are signed with a key kept in GitHub secrets, not in the repo. Local builds use your computer's debug key, so they don't install over a published Purrlight.

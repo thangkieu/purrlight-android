@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// CI unpacks Purrlight's signing key from GitHub secrets and points here to it (see docs/releasing.md).
+// Without it, builds use your computer's own debug key and won't install over a published Purrlight.
+val signingKeystore: String? = System.getenv("SIGNING_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.thangkieu.purrlight"
     compileSdk = 35
@@ -15,31 +19,35 @@ android {
         applicationId = "com.thangkieu.purrlight"
         minSdk = 26
         targetSdk = 35
+        // The Build workflow's run number, so it always goes up. Moving releases to another workflow file would restart it at 1.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        // A v* tag builds that exact version (v1.0.0 -> 1.0.0); other builds are 1.0.<run number>.
-        versionName = System.getenv("GITHUB_REF_NAME")?.takeIf { it.matches(Regex("v\\d+(\\.\\d+)*")) }?.removePrefix("v")
-            ?: ("1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0"))
+        // A version tag builds that exact version (v1.4.0 -> 1.4.0, v1.4.0-beta.1 -> 1.4.0-beta.1); other builds are dev.<run number>.
+        versionName = System.getenv("GITHUB_REF_NAME")
+            ?.takeIf { it.matches(Regex("v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?")) }?.removePrefix("v")
+            ?: ("dev." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0"))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // One shared key, kept in the repo, so each new build installs over the last one.
-    // Its SHA-1 is what Google Cloud needs for Drive backups (see README).
-    signingConfigs {
-        getByName("debug") {
-            storeFile = rootProject.file("keystore/purrlight.keystore")
-            storePassword = "android"
+    // Every published build uses the same key, so each one installs over the last.
+    // Its SHA-1 is also what Google Cloud checks for Drive backups (see README).
+    val appSigning = if (signingKeystore != null) {
+        signingConfigs.create("purrlight") {
+            storeFile = file(signingKeystore)
+            storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
             keyAlias = "purrlight"
-            keyPassword = "android"
+            keyPassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
         }
+    } else {
+        signingConfigs.getByName("debug")
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = appSigning
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = appSigning
         }
     }
 
