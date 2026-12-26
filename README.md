@@ -13,7 +13,7 @@ Open the [newest release](../../releases/latest) on your phone, download `purrli
 - **Widgets:** a wide one with the next highlight, and a small one with how many are left.
 - **Library:** search that ignores accents, favourites, what's due, books, editing and adding. Share text from any app to "Save to Purrlight"; a first line like `Title | Author` files it under that book and a last line `Note: ...` becomes your note, as with the bot.
 - **Import:** markdown notes (the bot's and Readwise's format), Kindle's `My Clippings.txt`, and the bot's `_state/reviews.json`, which carries each highlight's schedule over. A note with the same file name replaces that book. The bot itself isn't touched.
-- **Backup:** Google Drive (only the files Purrlight makes, in a "Purrlight backups" folder, last five kept), weekly when you open the app, plus an optional weekly copy to a phone folder. An optional passphrase locks backups (AES-GCM). Restoring keeps a safety copy so you can undo it.
+- **Backup:** Google Drive (only the files Purrlight makes, in a "Purrlight backups" folder, last five kept from each phone, labelled with its name), weekly when you open the app, plus an optional weekly copy to a phone folder. An empty library is never backed up by itself. An optional passphrase locks backups (AES-GCM). Restoring shows the date and counts first, and keeps what you had before each of the last five restores so you can go back. It's backup and restore only: two phones don't sync.
 - **Export:** every book back to markdown in the bot's format, in one zip.
 
 ## Google Drive setup (one time)

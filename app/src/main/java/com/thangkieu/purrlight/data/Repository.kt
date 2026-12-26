@@ -254,6 +254,9 @@ class Repository private constructor(private val context: Context) {
         return ImportResult(schedulesKept = changed.size)
     }
 
+    /** Nothing here to back up. Purrlight never backs this up by itself, so it can't push out your real backups. */
+    suspend fun isEmpty(): Boolean = dao.count() == 0
+
     suspend fun backupData(): BackupData {
         val hs = dao.allHighlights().groupBy { it.bookId }
         return BackupData(
@@ -266,10 +269,11 @@ class Repository private constructor(private val context: Context) {
                     },
                 )
             },
+            doneDays = settingsStore.current().doneDays,
         )
     }
 
-    /** Replaces everything on this phone with a backup. */
+    /** Replaces everything on this phone with a backup. An older backup without the streak leaves yours as it is. */
     suspend fun restore(data: BackupData) {
         dao.replaceAll(
             data.books.map { b ->
@@ -282,6 +286,7 @@ class Repository private constructor(private val context: Context) {
                     }
             },
         )
+        data.doneDays?.let { settingsStore.setDoneDays(it) }
         settingsStore.setSetDay(-1)
         settingsStore.setStarted()
         ensureSet()

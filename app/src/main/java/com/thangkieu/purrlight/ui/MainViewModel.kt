@@ -10,6 +10,7 @@ import com.thangkieu.purrlight.core.BackupData
 import com.thangkieu.purrlight.core.BackupFormat
 import com.thangkieu.purrlight.core.Grade
 import com.thangkieu.purrlight.core.NotABackup
+import com.thangkieu.purrlight.core.SafetyCopies
 import com.thangkieu.purrlight.core.WrongPassphrase
 import com.thangkieu.purrlight.data.BackupFiles
 import com.thangkieu.purrlight.data.BookEntity
@@ -170,20 +171,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return open(text)
     }
 
-    suspend fun readSafetyCopy(): BackupData? = withContext(Dispatchers.IO) {
-        val f = BackupFiles.safetyFile(app)
-        if (f.exists()) runCatching { BackupFormat.fromJson(f.readText()) }.getOrNull() else null
-    }
+    private val safety = SafetyCopies(app.filesDir)
 
-    /** Keeps your current library as a safety copy, then replaces it with the backup's. */
+    /** What you had before the last restore, if there's a copy. */
+    suspend fun readSafetyCopy(): BackupData? = withContext(Dispatchers.IO) { safety.newest()?.second }
+
+    /**
+     * Keeps your current library as a safety copy, then replaces it with the backup's. Going back uses up the newest
+     * copy, so doing it again undoes the restore before that one.
+     */
     suspend fun restore(data: BackupData, fromSafetyCopy: Boolean): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             if (fromSafetyCopy) {
+                val used = safety.newest()?.first
                 repo.restore(data)
-                BackupFiles.safetyFile(app).delete()
+                used?.delete()
             } else {
-                BackupFiles.safetyFile(app).writeText(BackupFormat.toJson(repo.backupData()))
+                safety.add(repo.backupData())
                 repo.restore(data)
+                safety.prune()
             }
             true
         }.getOrDefault(false)
@@ -213,11 +219,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return ok
     }
 
-    /** Runs when the app opens: saves the weekly phone copy if the last one is a week old. */
+    /** Runs when the app opens: saves the weekly phone copy if the last one is a week old and there's something to save. */
     fun weeklyBackupIfDue() = viewModelScope.launch(Dispatchers.IO) {
         val s = repo.settingsStore.current()
         val folder = s.weeklyFolder ?: return@launch
-        if (System.currentTimeMillis() - s.lastBackupAt < WEEK_MS) return@launch
+        if (System.currentTimeMillis() - s.lastBackupAt < WEEK_MS || repo.isEmpty()) return@launch
         backupToFolder(Uri.parse(folder))
     }
 
@@ -226,38 +232,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun driveAuth(): DriveAuth = DriveBackup.authorize(app)
     fun afterConsent(data: Intent?): DriveAuth = DriveBackup.afterConsent(app, data)
 
-    private fun driveProblem(e: Throwable): String = when {
-        e is DriveError && (e.code == 401 || e.code == 403) -> "Google Drive turned Purrlight away (code ${e.code}). Try Disconnect, then Connect again."
-        e is DriveError -> "Google Drive had a problem (code ${e.code}). Try again in a bit."
-        else -> "Purrlight couldn't reach Google Drive. Check your connection and try again."
+    /** Google can hand out a token that has just run out. Throw that one away and try once more. */
+    private suspend fun <T> withFreshToken(token: String, work: suspend (String) -> T): T = try {
+        work(token)
+    } catch (e: DriveError) {
+        if (e.code != 401) throw e
+        DriveBackup.forget(app, token)
+        val again = DriveBackup.authorize(app) as? DriveAuth.Token ?: throw e
+        work(again.token)
     }
 
-    /** Finishes connecting: remembers the account, turns the weekly backup on and saves the first copy. Null when all went well. */
+    /**
+     * Finishes connecting: remembers the account, turns the weekly backup on and saves the first copy, unless there's
+     * nothing on this phone yet. Null when all went well.
+     */
     suspend fun driveConnect(token: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            DriveBackup.folder(token)
-            repo.settingsStore.setDrive(true, DriveBackup.email(token))
+            withFreshToken(token) {
+                DriveBackup.folder(it)
+                repo.settingsStore.setDrive(true, DriveBackup.email(it))
+            }
             repo.settingsStore.setDriveWeekly(true)
-        }.exceptionOrNull()?.let { return@withContext driveProblem(it) }
-        driveBackupNow(token)
+        }.exceptionOrNull()?.let { return@withContext DriveBackup.problem(it) }
+        if (repo.isEmpty()) null else driveBackupNow(token)
     }
 
     /** Saves a backup to Drive now. Null when it went through, otherwise what to tell you. */
     suspend fun driveBackupNow(token: String): String? = withContext(Dispatchers.IO) {
         runCatching {
             val (data, text) = backupText()
-            DriveBackup.upload(token, data, text, lockWith() != null)
-            repo.settingsStore.setDriveSaved(data.savedAt)
-        }.exceptionOrNull()?.let { driveProblem(it) }
+            val locked = BackupFormat.isEncrypted(text)
+            val device = repo.settingsStore.deviceId()
+            val count = withFreshToken(token) { DriveBackup.upload(it, data, text, locked, device, DriveBackup.deviceName(app)) }
+            repo.settingsStore.setDriveSaved(data.savedAt, count)
+        }.exceptionOrNull()?.let { e -> DriveBackup.problem(e).also { repo.settingsStore.setDriveProblem(it) } }
     }
 
     suspend fun driveList(token: String): Result<List<DriveFile>> = withContext(Dispatchers.IO) {
-        runCatching { DriveBackup.list(token) }.recoverCatching { throw Exception(driveProblem(it)) }
+        runCatching { withFreshToken(token) { DriveBackup.list(it, repo.settingsStore.deviceId()) } }
+            .recoverCatching { throw Exception(DriveBackup.problem(it)) }
     }
 
     suspend fun driveOpen(token: String, id: String): Opened {
-        val text = withContext(Dispatchers.IO) { runCatching { DriveBackup.read(token, id) }.getOrNull() }
-            ?: return Opened.Problem("Purrlight couldn't download that backup. Try again.")
+        val text = withContext(Dispatchers.IO) { runCatching { withFreshToken(token) { DriveBackup.read(it, id) } } }
+            .getOrElse { return Opened.Problem(DriveBackup.problem(it)) }
         return open(text)
     }
 
@@ -277,11 +295,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun driveWeeklyIfDue(): Boolean = withContext(Dispatchers.IO) {
         val s = repo.settingsStore.current()
         if (!s.driveConnected || !s.driveWeekly) return@withContext false
-        if (System.currentTimeMillis() - s.driveLastAt < WEEK_MS) return@withContext false
-        val ok = when (val a = DriveBackup.authorize(app)) {
-            is DriveAuth.Token -> driveBackupNow(a.token) == null
-            else -> false
+        if (System.currentTimeMillis() - s.driveLastAt < WEEK_MS || repo.isEmpty()) return@withContext false
+        val problem = when (val a = DriveBackup.authorize(app)) {
+            is DriveAuth.Token -> driveBackupNow(a.token)
+            is DriveAuth.NeedsYou -> "Google wants you to say yes again. Tap Back up now."
+            is DriveAuth.Failed -> a.message
         }
-        if (ok) false else repo.settingsStore.addDriveFail() == 2
+        if (problem != null) repo.settingsStore.setDriveProblem(problem)
+        if (problem == null) false else repo.settingsStore.addDriveFail() == 2
     }
 }
