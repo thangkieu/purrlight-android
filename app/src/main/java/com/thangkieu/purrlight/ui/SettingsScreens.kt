@@ -148,8 +148,8 @@ fun SettingsScreen(vm: MainViewModel) {
                         ).joinToString(" · "),
                         onClick = { vm.go(Screen.Backup) },
                     ) { Chevron() }
-                    CardRow("Import highlights", "Bot files, .md notes, Kindle clippings", onClick = { vm.go(Screen.Import) }) { Chevron() }
-                    CardRow("Export as Markdown", "One .md file per book, in the bot’s format", last = true) {
+                    CardRow("Import highlights", "Kindle clippings, Readwise and .md notes", onClick = { vm.go(Screen.Import) }) { Chevron() }
+                    CardRow("Export as Markdown", "One .md file per book", last = true) {
                         Btn("Export", { export.launch("purrlight-books.zip") }, style = BtnStyle.ALT, fontSize = 13)
                     }
                 }
@@ -475,9 +475,8 @@ fun ImportScreen(vm: MainViewModel, first: Boolean) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((t, d) in listOf(
-                "From your bot" to "The books folder and reviews.json, downloaded from your Cloudflare bucket. Keeps each highlight’s schedule and favourites.",
-                "Markdown notes" to "Readwise exports or any .md in the same format.",
                 "Kindle clippings" to "My Clippings.txt from the Kindle’s documents folder.",
+                "Markdown notes" to "Readwise exports or any .md in the same format.",
             )) Card(padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
                 Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.ink)
                 Small(d)
