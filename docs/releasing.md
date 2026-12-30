@@ -16,13 +16,15 @@ GitHub Actions tests that commit, builds a signed release APK, checks the signat
 |---|---|---|
 | Version tag | `vMAJOR.MINOR.PATCH` | `v1.4.0` |
 | Test version tag | the same plus `-` and a label, published as a pre-release | `v1.4.0-beta.1` |
-| APK file | always the same name | `purrlight.apk` |
+| APK file | `purrlight-VERSION.apk` | `purrlight-1.4.0.apk` |
+| Same APK for the website | always the same name | `purrlight.apk` |
 
 - The app's version name is the tag without the `v`. Its version code is the Build workflow's run number, so it goes up every time.
+- Keep `purrlight.apk` on every release. purrspective.uk's download button looks for that name.
 - Start at `v1.1.0`. Builds before this were named 1.0.1, 1.0.2 and so on.
 - For your own release notes, add `.github/release-notes/v1.4.0.md` before tagging.
 - Never move or reuse a version tag. Publish a new one instead.
-- To try a build from `main` without publishing it, download `purrlight-release-apk` from its run on the [Actions page](../../../actions).
+- To try a build from `main` without publishing it, download `purrlight-dev.NUMBER` from its run on the [Actions page](../../../actions).
 
 ## The signing key
 
