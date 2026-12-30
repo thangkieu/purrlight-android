@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.shadow
@@ -510,11 +511,10 @@ fun ImportScreen(vm: MainViewModel, first: Boolean) {
     }
 }
 
-/** Purrlight's app icon: the cat asleep on its books, on the app's colour. */
+/** Purrlight's app icon: the cat with its highlighter, on the icon's yellow. */
 @Composable
 fun AppIcon(size: androidx.compose.ui.unit.Dp) {
-    val p = LocalPalette.current
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * .25f)).background(p.accent), contentAlignment = Alignment.Center) {
-        Cat(size * .78f, Mood.SLEEP)
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * .25f)).background(Color(0xFFFEF3C9)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.widget_cat), contentDescription = null, modifier = Modifier.size(size * .8f))
     }
 }

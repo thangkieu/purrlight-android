@@ -51,7 +51,7 @@ fun motionOff(): Boolean {
     }
 }
 
-/** Purrlight's cat: Jay's own Purr suite cat, one of its poses for each mood. */
+/** Purrlight's cat: the one on the app icon, with a face for each mood. */
 fun catImage(mood: Mood): Int = when (mood) {
     Mood.IDLE -> R.drawable.cat_idle
     Mood.HAPPY -> R.drawable.cat_happy
