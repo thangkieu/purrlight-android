@@ -195,6 +195,11 @@ private fun StepRow(label: String, control: @Composable () -> Unit) {
     }
 }
 
+/** What a restore would bring and what it would replace, to read before you say yes. */
+private fun restoreText(d: BackupData, now: Int) =
+    "Saved ${whenText(d.savedAt)}: ${count(d.highlightCount, "highlight")} in ${count(d.books.size, "book")}, with their schedules. " +
+        if (now > 0) "This replaces the ${count(now, "highlight")} on this phone." else "This phone has no highlights yet."
+
 /** A backup that's been read and is waiting for you to say yes. */
 private data class Pending(val data: BackupData, val fromSafety: Boolean)
 
@@ -269,22 +274,33 @@ fun BackupScreen(vm: MainViewModel) {
                     }
                     Column {
                         Text(if (s.driveConnected) (s.driveEmail ?: "Your Google account") else "Not connected", fontWeight = FontWeight.SemiBold, color = p.ink)
-                        Small("Last backup: ${whenText(maxOf(s.driveLastAt, s.lastBackupAt))}")
+                        Small(
+                            "Last Drive backup: ${whenText(s.driveLastAt)}" +
+                                if (s.driveCount > 0) " · ${count(s.driveCount, "backup")} from this phone" else "",
+                        )
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                s.driveProblem?.let {
+                    Tiny("The last try didn’t go through. $it", color = p.red)
+                    Spacer(Modifier.height(12.dp))
+                }
                 if (!s.driveConnected) {
                     Btn("Connect Google Drive", {
                         withDrive("Connecting…") { token ->
                             val problem = vm.driveConnect(token)
                             busy = null
-                            vm.say(problem ?: "Connected. Your first backup is in Drive, and a new one saves each week.")
+                            vm.say(
+                                problem ?: if (vm.highlights.value.isEmpty()) "Connected. There’s nothing on this phone to back up yet. To bring in an older backup, tap Show under Restore."
+                                else "Connected. Your first backup is in Drive, and a new one saves each week.",
+                            )
                         }
                     }, Modifier.fillMaxWidth(), enabled = busy == null)
                 } else {
                     Btn("Back up now", {
                         withDrive("Backing up…") { token ->
                             val problem = vm.driveBackupNow(token)
+                            if (problem == null && files != null) vm.driveList(token).onSuccess { files = it }
                             busy = null
                             vm.say(problem ?: if (locks) "Backed up to Drive, locked." else "Backed up to Drive.")
                         }
@@ -299,7 +315,7 @@ fun BackupScreen(vm: MainViewModel) {
                     Tiny(it)
                 }
                 Spacer(Modifier.height(12.dp))
-                Tiny("Saved to a “Purrlight backups” folder. The app can only see the files it makes there, nothing else in your Drive. It goes straight from the phone to Google. Keeps the last 5. Connecting turns on the weekly backup, as in Purrdo.")
+                Tiny("Saved to a “Purrlight backups” folder. The app can only see the files it makes there, nothing else in your Drive. It goes straight from the phone to Google. Keeps the last 5 from each phone. Connecting turns on the weekly backup, as in Purrdo.")
                 if (s.driveConnected) Box(Modifier.padding(top = 4.dp)) { BackLink("Disconnect", { confirmDisconnect = true }, chevron = false) }
             }
 
@@ -309,7 +325,7 @@ fun BackupScreen(vm: MainViewModel) {
                         "Back up to Drive every week",
                         when {
                             !s.driveConnected -> "Connect Google Drive first."
-                            s.driveWeekly -> "When you open Purrlight and a week has passed since the last one. If it doesn’t go through twice, you’ll see a note."
+                            s.driveWeekly -> "When you open Purrlight and a week has passed since the last one. An empty library is skipped. If it doesn’t go through twice, you’ll see a note."
                             else -> "Off. You back up when you tap Back up now."
                         },
                         s.driveWeekly && s.driveConnected, enabled = s.driveConnected,
@@ -351,7 +367,7 @@ fun BackupScreen(vm: MainViewModel) {
                     } else for (f in list) {
                         CardRow(
                             whenText(f.createdAt),
-                            listOfNotNull(f.highlights?.let { count(it, "highlight") }, f.books?.let { count(it, "book") }, if (f.locked) "locked" else null).joinToString(" · ").ifEmpty { f.name },
+                            listOfNotNull(if (f.here) "This phone" else f.device, f.highlights?.let { count(it, "highlight") }, f.books?.let { count(it, "book") }, if (f.locked) "locked" else null).joinToString(" · ").ifEmpty { f.name },
                         ) {
                             Btn("Restore", { withDrive("Opening backup…") { token -> handle(vm.driveOpen(token, f.id)); busy = null } }, style = BtnStyle.PLAIN, fontSize = 13, enabled = busy == null)
                         }
@@ -363,12 +379,12 @@ fun BackupScreen(vm: MainViewModel) {
                         Btn("Save", { saveFile.launch(com.thangkieu.purrlight.core.BackupFormat.fileName(System.currentTimeMillis())) }, style = BtnStyle.PLAIN, fontSize = 13)
                     }
                     safety?.let { d ->
-                        CardRow("Undo the last restore", "Puts back the ${count(d.highlightCount, "highlight")} you had before.", last = true) {
-                            Btn("Undo", { pending = Pending(d, true) }, style = BtnStyle.PLAIN, fontSize = 13)
+                        CardRow("Go back to before the restore", "Puts back the ${count(d.highlightCount, "highlight")} you had on ${whenText(d.savedAt)}.", last = true) {
+                            Btn("Go back", { pending = Pending(d, true) }, style = BtnStyle.PLAIN, fontSize = 13)
                         }
                     }
                 }
-                Tiny("Restoring replaces what’s on this phone, after you confirm. Purrlight keeps a safety copy so you can undo it.")
+                Tiny("Restoring replaces what’s on this phone, after you confirm. Purrlight keeps what you had before each of the last 5 restores. Go back again to undo the one before.")
             }
         }
     }
@@ -387,9 +403,8 @@ fun BackupScreen(vm: MainViewModel) {
     }
     pending?.let { pd ->
         Confirm(
-            if (pd.fromSafety) "Undo the restore?" else "Restore this backup?",
-            "This replaces everything on this phone with ${pd.data.highlightCount} ${plural(pd.data.highlightCount, "highlight")} in ${pd.data.books.size} ${plural(pd.data.books.size, "book")}, with their schedules." +
-                if (pd.fromSafety) "" else " Purrlight keeps a safety copy of what you have now.",
+            if (pd.fromSafety) "Go back to before the restore?" else "Restore this backup?",
+            restoreText(pd.data, vm.highlights.value.size) + if (pd.fromSafety) "" else " Purrlight keeps what you have now, so you can go back.",
             "Restore",
             onYes = {
                 scope.launch {
@@ -479,7 +494,7 @@ fun ImportScreen(vm: MainViewModel, first: Boolean) {
     }
     pending?.let { d ->
         Confirm(
-            "Restore this backup?", "${d.highlightCount} ${plural(d.highlightCount, "highlight")} in ${d.books.size} ${plural(d.books.size, "book")}, with their schedules.", "Restore",
+            "Restore this backup?", restoreText(d, vm.highlights.value.size) + " Purrlight keeps what you have now, so you can go back.", "Restore",
             onYes = { scope.launch { vm.say(if (vm.restore(d, false)) "Restored ${d.highlightCount} ${plural(d.highlightCount, "highlight")}." else "Purrlight couldn’t restore that backup.") } },
             onDismiss = { pending = null },
         )

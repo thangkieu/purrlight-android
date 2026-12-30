@@ -3,16 +3,12 @@ package com.thangkieu.purrlight.data
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Backup files on the phone: ones you save or open with Android's file screens, the weekly folder, and the safety copy. */
+/** Backup files on the phone: ones you save or open with Android's file screens, and the weekly folder. */
 object BackupFiles {
     private const val KEEP = 5
-
-    /** The copy of your library saved just before a restore, so you can undo it. */
-    fun safetyFile(context: Context) = File(context.filesDir, "before-restore.json")
 
     fun write(context: Context, uri: Uri, text: String): Boolean = runCatching {
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null

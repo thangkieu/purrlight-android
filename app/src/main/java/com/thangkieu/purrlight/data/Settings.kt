@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 private val Context.store by preferencesDataStore("settings")
 
@@ -39,6 +40,10 @@ data class Settings(
     val driveLastAt: Long = 0,
     /** Weekly Drive backups missed in a row (Google wanted to ask again, or no connection). */
     val driveFails: Int = 0,
+    /** Why the last Drive backup didn't go through, or null when it did. */
+    val driveProblem: String? = null,
+    /** How many backups from this phone are in Drive. */
+    val driveCount: Int = 0,
     /** A phone folder for a weekly copy, as a document tree address, or null when off. */
     val weeklyFolder: String? = null,
     /** Set days you finished, newest last, for the streak. */
@@ -62,6 +67,9 @@ class SettingsStore(private val context: Context) {
         val driveWeekly = booleanPreferencesKey("drive_weekly")
         val driveLastAt = longPreferencesKey("drive_last_at")
         val driveFails = intPreferencesKey("drive_fails")
+        val driveProblem = stringPreferencesKey("drive_problem")
+        val driveCount = intPreferencesKey("drive_count")
+        val deviceId = stringPreferencesKey("device_id")
         val weeklyFolder = stringPreferencesKey("weekly_folder")
         val doneDays = stringPreferencesKey("done_days")
     }
@@ -86,6 +94,8 @@ class SettingsStore(private val context: Context) {
         driveWeekly = this[K.driveWeekly] ?: false,
         driveLastAt = this[K.driveLastAt] ?: 0,
         driveFails = this[K.driveFails] ?: 0,
+        driveProblem = this[K.driveProblem],
+        driveCount = this[K.driveCount] ?: 0,
         weeklyFolder = this[K.weeklyFolder],
         doneDays = (this[K.doneDays] ?: "").split(',').mapNotNull { it.toLongOrNull() },
     )
@@ -105,7 +115,23 @@ class SettingsStore(private val context: Context) {
     suspend fun setTheme(t: String) = context.store.edit { it[K.theme] = t }
     suspend fun setColor(c: String) = context.store.edit { it[K.color] = c }
     suspend fun setDriveWeekly(on: Boolean) = context.store.edit { it[K.driveWeekly] = on; it[K.driveFails] = 0 }
-    suspend fun setDriveSaved(at: Long) = context.store.edit { it[K.driveLastAt] = at; it[K.driveFails] = 0 }
+    suspend fun setDriveSaved(at: Long, count: Int) = context.store.edit {
+        it[K.driveLastAt] = at
+        it[K.driveCount] = count
+        it[K.driveFails] = 0
+        it.remove(K.driveProblem)
+    }
+    suspend fun setDriveProblem(text: String) = context.store.edit { it[K.driveProblem] = text }
+
+    /**
+     * This phone's own id on its Drive backups, made the first time it's needed. It says nothing about the phone.
+     * The settings stay out of Android's own backup, so a new phone never takes over the old one's id.
+     */
+    suspend fun deviceId(): String {
+        var id = ""
+        context.store.edit { id = it[K.deviceId] ?: UUID.randomUUID().toString().also { new -> it[K.deviceId] = new } }
+        return id
+    }
 
     /** Counts a missed weekly Drive backup and returns how many in a row. */
     suspend fun addDriveFail(): Int {
@@ -119,9 +145,16 @@ class SettingsStore(private val context: Context) {
         it.remove(K.driveEmail)
         it[K.driveWeekly] = false
         it[K.driveFails] = 0
+        // The next account you connect starts with no backups.
+        it.remove(K.driveLastAt)
+        it.remove(K.driveCount)
+        it.remove(K.driveProblem)
     }
 
     suspend fun setWeeklyFolder(uri: String?) = context.store.edit { if (uri == null) it.remove(K.weeklyFolder) else it[K.weeklyFolder] = uri }
+
+    /** Puts back the streak from a backup. */
+    suspend fun setDoneDays(days: List<Long>) = context.store.edit { it[K.doneDays] = days.distinct().sorted().takeLast(400).joinToString(",") }
 
     /** Remembers that you finished the set for this day. Keeps the last 400 days. */
     suspend fun addDoneDay(day: Long) = context.store.edit {
