@@ -9,7 +9,7 @@ Open the [newest release](../../releases/latest) on your phone, download `purrli
 ## What it does
 
 - **Review:** a daily set (1 to 20, due ones first, then new ones) at the hour you pick. Rate each with Again, Good or Easy. Favourites come back at least once a month.
-- **Reminder:** a daily notification set on the phone itself, so it comes on time with no internet and after a restart. Tapping it opens the highlight to rate.
+- **Reminder:** a daily notification set on the phone itself, so it comes with no internet and after a restart. Android may show it a little late until you allow exact alarms in Settings. Tapping it opens the highlight to rate.
 - **Widgets:** a wide one with the next highlight, and a small one with how many are left.
 - **Library:** search that ignores accents, favourites, what's due, books, editing and adding. Share text from any app to "Save to Purrlight"; a first line like `Title | Author` files it under that book and a last line `Note: ...` becomes your note, as with the bot.
 - **Import:** markdown notes (the bot's and Readwise's format), Kindle's `My Clippings.txt`, and the bot's `_state/reviews.json`, which carries each highlight's schedule over. A note with the same file name replaces that book. The bot itself isn't touched.

@@ -33,3 +33,11 @@ The key lives in two GitHub Actions secrets, `SIGNING_KEYSTORE_BASE64` and `SIGN
 - **The older key in this repo's history is retired.** It signed the builds before `v1.1.0`, so moving from one of those to `v1.1.0` or later takes one uninstall and reinstall.
 
 To add the secrets again from the backup, open [New secret](https://github.com/thangkieu/purrlight-android/settings/secrets/actions/new). On a Mac, `base64 -i purrlight.keystore | tr -d '\n' | pbcopy` copies the first value without showing it.
+
+## Google Play
+
+Play takes the same build as a bundle. Download `purrlight-play-bundle` from the version tag's run on the [Actions page](../../../actions) and upload the `.aab` inside it in Play Console. It comes from the same run as the APK, so the version code matches and goes up every time.
+
+**Use Purrlight's own key on Play.** Before the first open test or production release, open Play Console > App signing > **Change key**, choose to provide your own key, and follow Google's steps with `purrlight.keystore` on the Mac that holds it. If Google makes a new key instead, phones with the APK can't update from Play without uninstalling, which deletes their highlights, and Drive backup stops working in the Play version.
+
+Purrlight asks for `SCHEDULE_EXACT_ALARM`, which each person can allow in Settings, and not `USE_EXACT_ALARM`. Google Play only accepts that one from alarm clock and calendar apps.

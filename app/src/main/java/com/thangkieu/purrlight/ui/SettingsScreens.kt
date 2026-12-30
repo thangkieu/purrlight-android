@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,11 +62,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.core.content.ContextCompat
 import com.thangkieu.purrlight.core.BackupData
 import com.thangkieu.purrlight.data.DriveAuth
 import com.thangkieu.purrlight.data.DriveFile
 import com.thangkieu.purrlight.data.plural
+import com.thangkieu.purrlight.reminders.Reminders
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -94,6 +97,13 @@ fun SettingsScreen(vm: MainViewModel) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch { vm.say(if (vm.exportZip(uri)) "Saved every book as a markdown file." else "Purrlight couldn’t save that file.") }
     }
+    // Read again each time you come back, such as from Android's own settings.
+    var exact by remember { mutableStateOf(Reminders.canBeExact(context)) }
+    LifecycleResumeEffect(Unit) {
+        exact = Reminders.canBeExact(context)
+        onPauseOrDispose {}
+    }
+    fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     val locks = s.lockBackups && !s.passphrase.isNullOrEmpty()
     Column(Modifier.fillMaxSize()) {
         TopTitle("Settings")
@@ -110,11 +120,20 @@ fun SettingsScreen(vm: MainViewModel) {
                     SwitchRow(
                         "Daily reminder",
                         if (s.reminder) "Every day at ${hourLabel(s.hour)}, even offline. Tap it to open the highlight." else "Off. Your set still waits in the app.",
-                        s.reminder, last = true,
+                        s.reminder, last = !s.reminder || exact,
                     ) { on ->
                         if (on && Build.VERSION.SDK_INT >= 33 &&
                             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                         ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.setReminder(on)
+                    }
+                    if (s.reminder && !exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        CardRow("Keep it on time", "Android may show it a little late. Allow alarms for Purrlight to get it right at ${hourLabel(s.hour)}.", last = true) {
+                            Btn("Allow", {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                                }.onFailure { vm.say("Android couldn’t open that setting. Look for Alarms & reminders in the phone’s settings.") }
+                            }, style = BtnStyle.ALT, fontSize = 13)
+                        }
                     }
                 }
             }
@@ -172,14 +191,20 @@ fun SettingsScreen(vm: MainViewModel) {
                     Tiny("${AppColor.of(s.color).label}, the same six colours as Purrdo")
                 }
             }
+            Section("About") {
+                Card {
+                    CardRow("Privacy policy", onClick = { open("https://purrlight.purrspective.uk/privacy") }) { Chevron() }
+                    CardRow("Terms of use", last = true, onClick = { open("https://purrlight.purrspective.uk/terms") }) { Chevron() }
+                }
+            }
             Small("Everything stays on this phone. Nothing leaves it unless you back up or export.", Modifier.fillMaxWidth(), align = TextAlign.Center)
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             }
             Tiny(
-                "Purrlight $version · Made with ❤ by thangkieu",
+                "Purrlight $version · Made with ❤️ by thangkieu in Singapore",
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                    .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://me.purrspective.uk"))) } }
+                    .clickable { open("https://me.purrspective.uk") }
                     .padding(4.dp),
                 align = TextAlign.Center,
             )
