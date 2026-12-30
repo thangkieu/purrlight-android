@@ -128,7 +128,7 @@ private fun WideContent(context: Context, t: Today, c: Colors, hour: Int) {
                 style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.accentDark),
                 modifier = GlanceModifier.defaultWeight(),
             )
-            Image(ImageProvider(if (h != null) R.drawable.cat_idle else R.drawable.cat_sleep), contentDescription = null, modifier = GlanceModifier.size(width = 56.dp, height = 44.dp))
+            Image(ImageProvider(if (h != null) R.drawable.widget_cat else R.drawable.widget_cat_nap), contentDescription = null, modifier = GlanceModifier.size(width = 56.dp, height = 44.dp))
         }
         Spacer(GlanceModifier.height(6.dp))
         if (h != null) {
@@ -168,7 +168,7 @@ private fun SmallContent(context: Context, t: Today, c: Colors) {
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text("“", style = TextStyle(fontSize = 28.sp, fontFamily = FontFamily.Serif, color = c.onAccent), modifier = GlanceModifier.defaultWeight())
-            Image(ImageProvider(if (t.left.isNotEmpty()) R.drawable.cat_idle else R.drawable.cat_sleep), contentDescription = null, modifier = GlanceModifier.size(width = 44.dp, height = 36.dp))
+            Image(ImageProvider(if (t.left.isNotEmpty()) R.drawable.widget_cat else R.drawable.widget_cat_nap), contentDescription = null, modifier = GlanceModifier.size(width = 44.dp, height = 36.dp))
         }
         Spacer(GlanceModifier.defaultWeight())
         Text("${t.left.size}", style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Bold, color = c.onAccent))
