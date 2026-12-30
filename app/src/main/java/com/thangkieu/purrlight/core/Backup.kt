@@ -2,6 +2,7 @@ package com.thangkieu.purrlight.core
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Base64
@@ -32,7 +33,8 @@ data class BackupBook(
     val highlights: List<BackupHighlight>,
 )
 
-data class BackupData(val savedAt: Long, val books: List<BackupBook>) {
+/** [doneDays] are the days you finished a set, for the streak. Null in backups from before they were included. */
+data class BackupData(val savedAt: Long, val books: List<BackupBook>, val doneDays: List<Long>? = null) {
     val highlightCount get() = books.sumOf { it.highlights.size }
 }
 
@@ -70,13 +72,15 @@ object BackupFormat {
                     .put("createdAt", b.createdAt).put("highlights", hs),
             )
         }
-        return JSONObject().put("app", APP).put("version", 1).put("savedAt", data.savedAt).put("books", books).toString()
+        return JSONObject().put("app", APP).put("version", 1).put("savedAt", data.savedAt).put("books", books)
+            .apply { data.doneDays?.let { put("doneDays", JSONArray(it)) } }.toString()
     }
 
     fun fromJson(text: String): BackupData {
         val o = runCatching { JSONObject(text) }.getOrNull() ?: throw NotABackup()
         if (o.optString("app") != APP || o.optBoolean("encrypted")) throw NotABackup()
         val books = o.getJSONArray("books")
+        val doneDays = o.optJSONArray("doneDays")
         return BackupData(
             savedAt = o.optLong("savedAt"),
             books = (0 until books.length()).map { i ->
@@ -107,6 +111,7 @@ object BackupFormat {
                     },
                 )
             },
+            doneDays = doneDays?.let { d -> (0 until d.length()).map { d.getLong(it) } },
         )
     }
 
@@ -155,6 +160,46 @@ object BackupFormat {
         val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, 256)
         val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         return SecretKeySpec(bytes, "AES")
+    }
+}
+
+/**
+ * What you had before each of your last restores. "Go back" takes the newest one, so restoring twice in a row still
+ * leads back to where you began.
+ */
+class SafetyCopies(private val folder: File) {
+    /** The oldest first. Before 1.2.0 Purrlight kept just one, without a time in its name. */
+    fun all(): List<File> = folder.listFiles().orEmpty()
+        .mapNotNull { f -> NAME.matchEntire(f.name)?.let { f to timeOf(it) } }
+        .sortedBy { it.second }.map { it.first }
+
+    /** The newest one that can be read, and its file. */
+    fun newest(): Pair<File, BackupData>? = all().asReversed().firstNotNullOfOrNull { f ->
+        runCatching { f to BackupFormat.fromJson(f.readText()) }.getOrNull()
+    }
+
+    /** Keeps [data] as the newest copy. Call [prune] once the restore went through. */
+    fun add(data: BackupData, now: Long = System.currentTimeMillis()) {
+        val last = all().lastOrNull()?.let { NAME.matchEntire(it.name) }?.let(::timeOf) ?: 0
+        val file = File(folder, "before-restore-${maxOf(now, last + 1)}.json")
+        // Written under another name first, so a full phone can't leave half a copy behind.
+        val part = File(file.path + ".part")
+        try {
+            part.writeText(BackupFormat.toJson(data))
+            check(part.renameTo(file)) { "Couldn't keep ${file.name}" }
+        } finally {
+            part.delete()
+        }
+    }
+
+    /** Removes the oldest so only the last five stay. */
+    fun prune() = all().dropLast(KEEP).forEach { it.delete() }
+
+    private fun timeOf(name: MatchResult) = name.groupValues[1].toLongOrNull() ?: 0
+
+    companion object {
+        const val KEEP = 5
+        private val NAME = Regex("before-restore(?:-(\\d{1,18}))?\\.json")
     }
 }
 

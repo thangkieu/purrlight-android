@@ -41,6 +41,12 @@ android {
         signingConfigs.getByName("debug")
     }
 
+    // The stand-in for Google Drive, used by both the unit tests and the device tests.
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
+
     buildTypes {
         debug {
             signingConfig = appSigning
