@@ -13,12 +13,12 @@ val signingKeystore: String? = System.getenv("SIGNING_KEYSTORE_FILE")?.takeIf { 
 
 android {
     namespace = "com.thangkieu.purrlight"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.thangkieu.purrlight"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // The Build workflow's run number, so it always goes up. Moving releases to another workflow file would restart it at 1.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         // A version tag builds that exact version (v1.4.0 -> 1.4.0, v1.4.0-beta.1 -> 1.4.0-beta.1); other builds are dev.<run number>.
@@ -52,7 +52,10 @@ android {
             signingConfig = appSigning
         }
         release {
-            isMinifyEnabled = false
+            // Removes unused code and pictures. The libraries bring their own keep rules.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = appSigning
         }
     }

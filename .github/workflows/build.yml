@@ -49,7 +49,23 @@ jobs:
       - name: Test and build
         env:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
+        run: ./gradlew --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease bundleRelease
+      - name: Check and name the Google Play bundle
+        if: env.SIGNING_KEYSTORE_FILE != ''
+        run: |
+          # The same build as the APK, in the .aab format Google Play asks for.
+          version=$(jq -er '.elements[0].versionName' app/build/outputs/apk/release/output-metadata.json)
+          bundle="app/build/outputs/bundle/release/purrlight-$version.aab"
+          mv app/build/outputs/bundle/release/app-release.aab "$bundle"
+          jarsigner -verify "$bundle" | grep -q "jar verified"
+          cert=$(keytool -printcert -jarfile "$bundle" | grep -m1 "SHA256:" | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$cert" != "$SIGNING_CERT" ]; then echo "::error::$bundle is signed with a different key ($cert)"; exit 1; fi
+      - name: Upload the Google Play bundle
+        if: env.SIGNING_KEYSTORE_FILE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: purrlight-play-bundle
+          path: app/build/outputs/bundle/release/purrlight-*.aab
       - name: Check both APKs have Purrlight's signature
         if: env.SIGNING_KEYSTORE_FILE != ''
         run: |
@@ -120,7 +136,7 @@ jobs:
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           target: default
           arch: x86_64
           cores: 4
@@ -172,7 +188,10 @@ jobs:
             sleep 6
             adb logcat -d > release-logcat.txt
             if grep -q "FATAL EXCEPTION" release-logcat.txt || ! adb shell pidof com.thangkieu.purrlight; then echo "The release build crashed"; grep -A 30 "FATAL EXCEPTION" release-logcat.txt | head -60; exit 1; fi
-            echo "The release build installs over the debug one and opens"
+            adb shell monkey -p com.thangkieu.purrlight --pct-syskeys 0 --throttle 150 -s 7 -v 300 > release-monkey.txt 2>&1 || true
+            adb logcat -d > release-logcat.txt
+            if grep -q "FATAL EXCEPTION" release-logcat.txt || ! grep -q "Events injected: 300" release-monkey.txt; then echo "The release build crashed while tapping around"; grep -A 30 "FATAL EXCEPTION" release-logcat.txt | head -60; tail -20 release-monkey.txt; exit 1; fi
+            echo "The release build installs over the debug one, opens and takes 300 taps"
       - name: Upload smoke results
         if: always()
         uses: actions/upload-artifact@v4

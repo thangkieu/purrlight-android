@@ -57,15 +57,19 @@ object Reminders {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** Whether Android lets the alarm run at the exact minute. From Android 14 it's off until you allow it. */
+    fun canBeExact(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
     fun schedule(context: Context, hour: Int) {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = alarmIntent(context)
         am.cancel(pi)
         val at = nextAt(hour)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+        if (canBeExact(context)) {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } else {
-            // Without the exact alarm permission Android may run it a few minutes late.
+            // Without the exact alarm permission Android may run it a little late.
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
@@ -135,7 +139,7 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 }
 
-/** Alarms are wiped when the phone restarts or the clock changes, so set them again. */
+/** Alarms are wiped when the phone restarts or the clock changes, so set them again. Also runs when you allow exact times. */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()

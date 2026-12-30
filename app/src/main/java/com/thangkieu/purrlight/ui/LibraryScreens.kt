@@ -428,7 +428,7 @@ fun AddScreen(vm: MainViewModel, start: Screen.Add) {
                 Btn("Markdown note", { pick.launch(arrayOf("*/*")) }, Modifier.weight(1f).height(64.dp), BtnStyle.PLAIN, enabled = !busy, fontSize = 14, sub = ".md, saved as a book")
                 Btn("Kindle clippings", { pick.launch(arrayOf("text/plain")) }, Modifier.weight(1f).height(64.dp), BtnStyle.PLAIN, enabled = !busy, fontSize = 14, sub = "My Clippings.txt")
             }
-            Tiny("Same rules as the bot: a .md with the same name replaces that book, and Kindle highlights already saved are skipped. You can also share text to Purrlight from any other app, with “Title | Author” on the first line and “Note:” on the last, like you do with the bot.")
+            Tiny("A .md with the same name replaces that book, and Kindle highlights already saved are skipped. You can also share text to Purrlight from any other app, with “Title | Author” on the first line and “Note:” on the last.")
         }
     }
 }
